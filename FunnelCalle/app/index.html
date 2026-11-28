@@ -285,6 +285,16 @@ a.tel{color:var(--azul);text-decoration:none;font-weight:600}
 .campo input,.campo select,.campo textarea{width:100%;padding:10px;border:1.5px solid #ccd2d9;border-radius:7px}
 .acciones{display:flex;gap:9px;justify-content:flex-end;margin-top:15px}
 
+/* --- mapa de cobertura --- */
+.met-cob{border:1px solid #e6e9ed;border-radius:10px;padding:11px 12px;margin:10px 0}
+.met-cob-tit{font-size:.9rem;font-weight:800;color:#333;margin-bottom:7px}
+.met-cob-sub{font-size:.76rem;font-weight:700;color:var(--gris);margin:12px 0 5px;
+  text-transform:uppercase;letter-spacing:.03em}
+.met-cob .met-n{font-weight:500;color:var(--gris);font-size:.76rem}
+.met-hueco{background:#f5f8fb;border-left:4px solid var(--azul);border-radius:0;
+  padding:9px 11px;margin-top:9px;font-size:.84rem;line-height:1.5;color:#333}
+.met-hueco.ok{border-left-color:#1d6b43;background:#f2faf5}
+
 /* --- pestaña Metricas --- */
 .met-grid{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
 .met-card{flex:1 1 230px;min-width:210px;background:#fff;border:1.5px solid #ccd2d9;
@@ -482,7 +492,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-11-28o";
+const VERSION="2026-11-28p";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -2617,6 +2627,100 @@ function _tortasComparadas(propio, zona, calle, nomZona){
     <div class="met-legs">${leyenda}</div>`;
 }
 
+// ---------- mapa de cobertura de segmentos (28/11/2026) ----------
+// NO es una metrica de desempenio y por eso no lleva banda, color ni mediana: el
+// mercado esta partido en segmentos por forma de pago y lo unico que se muestra es
+// si el vendedor los trabaja a todos. Medido sobre 12.773 operaciones consecutivas
+// del mismo cliente: repite el mismo tramo el 51,8% de las veces contra 27,2% que
+// daria el azar -- el tramo lo trae el CLIENTE. Con otro vendedor repite 44,0%, asi
+// que el vendedor pone unos 9 puntos: por eso un hueco es accionable y no destino.
+// Rampa SECUENCIAL, no colores sueltos: los tramos tienen un orden natural (mas
+// cuotas = mas oscuro) y pintarlos de colores distintos sugeriria categorias.
+const MET_PLAZO_COLOR={t2:"#CFE3F7", t3:"#9CC4EE", t4:"#378ADD", t5:"#185FA5"};
+const MET_PLAZO_ORDEN=["t2","t3","t4","t5"];
+const MET_PLAZO_ROT={t2:"4 a 8", t3:"12 a 16", t4:"20 a 24", t5:"28 y más"};
+
+function _rotPlazo(R,t){ return ((R||{}).plazos_rotulos||MET_PLAZO_ROT)[t]||t; }
+
+// Una barra apilada por fila. Se dibuja igual que el mix por sector: mismo orden de
+// segmentos en TODAS las filas, que es lo que hace que se puedan comparar.
+function _barraPlazo(m, R){
+  return MET_PLAZO_ORDEN.map(t=>{
+    const p=+(m[t]||0);
+    return `<div class="met-seg" style="width:${p.toFixed(2)}%;background:${
+      MET_PLAZO_COLOR[t]}" title="${esc(_rotPlazo(R,t))} cuotas: ${p}%"
+      >${p>=9?Math.round(p)+"%":""}</div>`;
+  }).join("");
+}
+
+// El hueco: el tramo donde mas abajo esta de su ZONA. El umbral viene publicado
+// (10 puntos) y no es decorativo: con ~100 operaciones el ruido normal de un
+// porcentaje es de +-4,3 puntos, asi que marcar a 6 seria senialar azar.
+function _huecoPlazo(mio, zona, R){
+  if(!mio||!zona) return null;
+  const lim=+(R.plazos_hueco||10);
+  let peor=null;
+  MET_PLAZO_ORDEN.forEach(t=>{
+    const dif=+(zona[t]||0)-+(mio[t]||0);
+    if(dif>=lim && (!peor||dif>peor.dif)) peor={t, dif:Math.round(dif)};
+  });
+  return peor;
+}
+
+function _cobertura(m, R, tipo, rotulo){
+  const mio=((m.plazos||{})[tipo])||null;
+  if(!mio) return `<div class="met-cob"><div class="met-cob-tit">${rotulo}</div>
+    <div class="met-faltan">Todavía no alcanza para medirlo: hacen falta al menos 40
+      operaciones en los últimos 12 meses.</div></div>`;
+  const zona=(((R.plazos_zona||{})[m.zona])||{})[tipo]||null;
+  const calle=((R.plazos_total||{})[tipo])||null;
+  const filas=[["Vos",mio,true]];
+  if(zona)  filas.push(["Tu zona ("+esc(m.zona||"")+")", zona, false]);
+  if(calle) filas.push(["Toda Calle", calle, false]);
+  const barras=filas.map(([rot,d,mio_])=>`<div class="met-bfila${mio_?" mio":""}">
+      <div class="met-blab">${rot}</div>
+      <div class="met-barra">${_barraPlazo(d,R)}</div></div>`).join("");
+  const h=_huecoPlazo(mio, zona, R);
+  const nota = h
+    ? `<div class="met-hueco"><b>El ángulo que te falta: planes de
+        ${esc(_rotPlazo(R,h.t))} cuotas.</b><br>En tu zona son el
+        <b>${Math.round(zona[h.t])}%</b> de las operaciones y en lo tuyo el
+        <b>${Math.round(mio[h.t])}%</b> — ${h.dif} puntos abajo.${
+        calle?` Toda Calle está en ${Math.round(calle[h.t])}%.`:""}${
+        +(mio[h.t]||0)===0?" No tenés ninguna operación ahí.":""}</div>`
+    : (zona ? `<div class="met-hueco ok">Cubrís los cuatro tramos como tu zona:
+        no aparece ningún segmento sin trabajar.</div>` : "");
+  // Los trimestres contestan otra pregunta: no "que me falta" sino "lo estoy
+  // moviendo". Van con su propio minimo y el que no llega no se dibuja.
+  const q=((m.plazos_q||{})[tipo])||{};
+  const hayQ=["Q1","Q2","Q3","Q4"].filter(k=>q[k]);
+  const trim = hayQ.length>=2 ? `<div class="met-cob-sub">Cómo se movió este año</div>
+     ${hayQ.map(k=>`<div class="met-bfila"><div class="met-blab">${k}
+        <span class="met-n">${q[k].n}</span></div>
+        <div class="met-barra">${_barraPlazo(q[k],R)}</div></div>`).join("")}` : "";
+  return `<div class="met-cob">
+    <div class="met-cob-tit">${rotulo} <span class="met-n">${mio.n} operaciones</span></div>
+    <div class="met-barras">${barras}</div>${nota}${trim}</div>`;
+}
+
+function _bloqueCobertura(m, R){
+  if(!m.plazos && !m.plazos_q) return "";
+  return `<div class="met-titulo">Qué segmentos del mercado trabajás</div>
+    <div class="sin-ayuda">El cliente elige su plan y casi no lo cambia: de cada 10 que
+      vuelven a comprar, 5 repiten el mismo tramo de cuotas (el azar daría 3). El que
+      compra corto quiere ahorrar y no va a tomar un plan largo; el que necesita cuota
+      baja no va a tomar uno corto. <b>No hay un mix correcto</b> — lo que se mira es si
+      hay un segmento de tu zona que no estás atendiendo.</div>
+    <div class="met-legs">${MET_PLAZO_ORDEN.map(t=>`<span class="met-leg"><span
+      class="met-pto" style="background:${MET_PLAZO_COLOR[t]}"></span>${
+      esc(_rotPlazo(R,t))}</span>`).join("")}</div>
+    ${_cobertura(m,R,"Bienes","Mercadería")}
+    ${_cobertura(m,R,"Prestamos","Préstamos")}
+    <div class="met-pie">Van separados porque son dos mercados distintos: el préstamo
+      casi no existe arriba de 24 semanas, y qué parte de tus ventas son préstamos no es
+      una decisión de plazo. Mezclados, el mapa diría algo que no es.</div>`;
+}
+
 // Tarjeta SIN banda ni color: para los numeros que no tienen direccion. No hay un "mas
 // contado es mejor" ni un "mas hogar es mejor" hasta que Direccion fije el mix que
 // quiere, asi que pintarlos de verde o naranja seria afirmar algo que nadie decidio.
@@ -2767,6 +2871,7 @@ function pintarMetricas(){
          número correcto</b> — lo que se mira es si tu barra está repartida distinto que
          las de abajo, y hacia qué lado.`):""}
     </div>
+    ${_bloqueCobertura(m, R)}
     ${(()=>{
        const E=((R.objetivos_equipo||{})[m.zona])||{};
        const hayQ=[1,2,3,4].filter(q=>m["obj_q"+q]!=null||E["q"+q]!=null);
