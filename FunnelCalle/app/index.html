@@ -492,7 +492,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-01c";
+const VERSION="2026-12-01d";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -2094,9 +2094,14 @@ const _quienKanban=()=>vista==="vend" ? (esVend()?sesion.usuario:selVend)
 function irModo(k){
   modo=k; fKpi=null; fEstado=null; colsAbiertas.clear();
   cargarContado();
-  // El tamanio de cliente es la cuota semanal: en contado no existe y dejaria la
-  // pantalla vacia sin que se entienda por que.
-  if(enContado()) fCuota.clear(); else { fCompras.clear(); fPago.clear(); }
+  // Cambiar de cartera limpia TODOS los filtros (01/12/2026). Antes solo se
+  // limpiaban los que no existen en el otro modo (la cuota semanal, la forma de
+  // pago), y los que existen en los dos --division, rubro, sector, provincia--
+  // se arrastraban: un rubro tildado en el plan dejaba la pantalla de contado en
+  // cero, con las tarjetas en 0 y el interruptor diciendo que hay 2.447 clientes.
+  // Son dos carteras distintas: el filtro de una no significa lo mismo en la otra.
+  fDiv=fProv=fDepto=fTipo=busca=""; soloEtiquetados=false;
+  fNeg.clear(); fSector.clear(); fCuota.clear(); fCompras.clear(); fPago.clear();
   multiAbierto=null; pintar(); window.scrollTo(0,0);
 }
 
@@ -2310,7 +2315,21 @@ function pintarKanban(){
   let src = vista==="vend"
     ? fuente.filter(c=>esDe(c,quien))
     : fuente.filter(c=>(c.cobradores||[]).includes(quien));
+  // Cuantos tiene ANTES de los filtros. Una pantalla en cero puede ser "no tiene
+  // cartera" o "los filtros la esconden", y son dos problemas distintos que se
+  // veian exactamente igual: todo en 0 y el interruptor de arriba diciendo 2.447.
+  const nSinFiltrar = src.length;
   src=filtrar(src);
+  if(nSinFiltrar && !src.length){
+    document.getElementById("kpis").innerHTML=""; document.getElementById("panel").innerHTML="";
+    document.getElementById("periodo").innerHTML=interruptorModo();
+    document.getElementById("tabla").innerHTML="";
+    document.getElementById("cols").innerHTML=
+      '<div class="vacio">Tiene '+nSinFiltrar+' cliente'+(nSinFiltrar===1?"":"s")
+      +', pero los filtros que están puestos no dejan ninguno a la vista.'
+      +'<br><br><button onclick="limpiarFiltros()">Limpiar los filtros</button></div>';
+    return;
+  }
 
   // Las tarjetas se arman con la cartera COMPLETA; el filtro se aplica despues, para
   // que los numeros no cambien al tocarlos. Si se filtrara antes, tocar "se fueron 19"
