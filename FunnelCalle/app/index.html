@@ -492,7 +492,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-11-28p";
+const VERSION="2026-12-01a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -639,6 +639,12 @@ let fProv="", fDepto="", fDiv="", fTipo="", soloEtiquetados=false;
 // vendedor recorre dos o tres rubros parecidos en la misma salida, y con un solo
 // valor tenia que mirar la pantalla una vez por rubro. Conjunto vacio = todos.
 let fNeg=new Set(), fSector=new Set(), fCuota=new Set(), fCompras=new Set();
+// Forma de pago, solo en contado (Direccion, 01/12/2026). Sale de la venta, no de
+// una carga a mano: esta al 100% en las 68.292 lineas. Cinco valores -- Tarjetas
+// 44,8%, Contado 22,4%, Cuenta Corriente 20,3%, Multiples Fpa 12,3% y Cheques
+// 0,1%-. Cheques casi no separa a nadie, pero se ofrece igual: el que lo busca
+// sabe a quien busca.
+let fPago=new Set();
 // Cual de los tres paneles esta abierto, y donde iba su scroll: la barra se redibuja
 // entera en cada tilde y sin esto el panel se cerraba y volvia al principio.
 let multiAbierto=null, _multiScroll=0;
@@ -1438,8 +1444,13 @@ function pintarBarra(){
   let h="";
   if(!fijo){
     const campo = vista==="vend" ? "vendedores" : "cobradores";
-    const set=new Set(); clientes.forEach(c=>(c[campo]||[]).forEach(x=>x&&set.add(x)));
-    if(vista==="vend") clientes.forEach(c=>c.vendedor&&set.add(c.vendedor));
+    // La fuente es la del MODO, no siempre el plan (01/12/2026). Con los salones
+    // en contado, un vendedor que solo tiene cartera de contado no aparecia en el
+    // selector y gerencia no podia elegirlo: el mismo problema que tenian los
+    // vendedores de salon en su propia pantalla, pero del lado del supervisor.
+    const fuenteSel = enContado() ? contado : clientes;
+    const set=new Set(); fuenteSel.forEach(c=>(c[campo]||[]).forEach(x=>x&&set.add(x)));
+    if(vista==="vend") fuenteSel.forEach(c=>c.vendedor&&set.add(c.vendedor));
     // Quien esta usando la app siempre aparece en el selector si tiene pendientes a su
     // nombre. Sin esto, una tarea que cae en SUP COBRANZA -- que no es cobrador de
     // ninguna ruta -- no la podia ver ni la persona a la que le toca hacerla.
@@ -1451,7 +1462,9 @@ function pintarBarra(){
   }
   h+=`<input placeholder="Buscar por nombre..." value="${esc(busca)}" oninput="buscar(this.value)">`;
 
-  const divs=[...new Set(clientes.map(c=>c.division).filter(Boolean))].sort();
+  // Igual que arriba: en contado las divisiones son los 18 salones, no las 3 Calles.
+  const divs=[...new Set((enContado()?contado:clientes).map(c=>c.division)
+                         .filter(Boolean))].sort();
   if(divs.length>1){
     h+=`<select class="${fDiv?"act":""}" onchange="fDiv=this.value;fProv='';fDepto='';pintar()"><option value="">Todas las divisiones</option>`+
        divs.map(v=>`<option value="${esc(v)}" ${v===fDiv?"selected":""}>${esc(v)}</option>`).join("")+`</select>`;
@@ -1514,6 +1527,16 @@ function pintarBarra(){
     h+=multiCaja("compras","Cuántas veces compró",
       TRAMOS_COMPRAS.map(([k,l])=>[k,l,cuenta(k)]),fCompras);
   }
+  // Como pago. Un cliente puede tener varias (compro con tarjeta y otra vez en
+  // cuenta corriente), asi que es la misma regla que sectores: tildar dos muestra
+  // al que uso cualquiera de las dos, no al que uso las dos.
+  if(enContado() && base.some(c=>(c.pagos||[]).length)){
+    const uPago=universoBarra("pago");
+    const cnt={}; uPago.forEach(c=>(c.pagos||[]).forEach(p=>cnt[p]=(cnt[p]||0)+1));
+    const pagos=[...new Set(base.flatMap(c=>c.pagos||[]))].sort();
+    if(pagos.length>1)
+      h+=multiCaja("pago","Cómo pagó", pagos.map(v=>[v,v,cnt[v]||0]), fPago);
+  }
   // El desplegable "Todas las operaciones" (credito / prestamo) salio el 27/11/2026:
   // Direccion pidio los sectores en su lugar. `fTipo` sigue en el codigo y en
   // filtrar(), asi que devolverlo es volver a dibujar este control.
@@ -1538,7 +1561,7 @@ function pintarBarra(){
                onchange="soloEtiquetados=this.checked;pintar()" style="width:auto"> Solo etiquetados</label>`;
   // Con cinco filtros es facil dejar uno puesto y no entender por que faltan clientes.
   const etqCambiadas = TAGS.some(([k])=>tagsVisibles.has(k)!==(k==="refinanciada"));
-  if(fDiv||fProv||fDepto||fTipo||fNeg.size||fSector.size||fCuota.size||fCompras.size
+  if(fDiv||fProv||fDepto||fTipo||fNeg.size||fSector.size||fCuota.size||fCompras.size||fPago.size
      ||soloEtiquetados||busca||etqCambiadas){
     h+=`<button class="limpiar" onclick="limpiarFiltros()">Quitar filtros</button>`;
   }
@@ -1587,7 +1610,8 @@ function buscar(v){
 }
 function limpiarFiltros(){
   fDiv=fProv=fDepto=fTipo=busca=""; soloEtiquetados=false;
-  fNeg.clear(); fSector.clear(); fCuota.clear(); fCompras.clear(); multiAbierto=null;
+  fNeg.clear(); fSector.clear(); fCuota.clear(); fCompras.clear(); fPago.clear();
+  multiAbierto=null;
   tagsVisibles=new Set(["refinanciada"]); pintar();
 }
 function verEtiqueta(k, si){
@@ -1624,6 +1648,8 @@ function filtrar(l, saltar){
                   l=l.filter(c=>{ const v=comprasDe(c);
                                   return TRAMOS_COMPRAS.some(([k,,lo,hi])=>
                                     fCompras.has(k) && v>=lo && v<=hi); });
+  if(fPago.size && saltar!=="pago")
+                  l=l.filter(c=>(c.pagos||[]).some(p=>fPago.has(p)));
   if(soloEtiquetados) l=l.filter(c=>!!tagDe(c.codigo));
   // Un cliente etiquetado se ve si su etiqueta esta tildada. Si no lo esta, igual se ve
   // cuando TIENE OPERACIONES ACTIVAS: alguien le esta cobrando, esconderlo seria peor
@@ -1955,7 +1981,8 @@ function multiCaja(id, rotulo, opciones, sel){
        +`<button onclick="abrirMulti(null)">Listo</button></div></div>`:"")
     +`</div>`;
 }
-const _setDe=id=>id==="neg"?fNeg:id==="sector"?fSector:id==="compras"?fCompras:fCuota;
+const _setDe=id=>id==="neg"?fNeg:id==="sector"?fSector:id==="compras"?fCompras
+                 :id==="pago"?fPago:fCuota;
 // El numero de cada casilla tiene que ser el de TARJETAS que vas a ver si tildas
 // solo esa. Antes se contaba sobre la cartera entera y decia 252 donde aparecian
 // 160: los etiquetados y el filtro de las tarjetas de arriba ya habian sacado al
@@ -2002,7 +2029,7 @@ function irModo(k){
   modo=k; fKpi=null; fEstado=null; colsAbiertas.clear();
   // El tamanio de cliente es la cuota semanal: en contado no existe y dejaria la
   // pantalla vacia sin que se entienda por que.
-  if(enContado()) fCuota.clear(); else fCompras.clear();
+  if(enContado()) fCuota.clear(); else { fCompras.clear(); fPago.clear(); }
   multiAbierto=null; pintar(); window.scrollTo(0,0);
 }
 
