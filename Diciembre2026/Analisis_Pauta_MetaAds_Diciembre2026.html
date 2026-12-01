@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Análisis Pauta Meta Ads</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700;800&family=Open+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Open Sans',sans-serif;background:#F0F2F5;color:#333}
+header{background:#00548A;padding:14px 26px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+header h1{font-family:'Montserrat',sans-serif;font-size:1rem;font-weight:800;color:#fff}
+header .sub{font-size:.72rem;color:rgba(255,255,255,0.7);margin-top:2px}
+.filtro-bar{background:#fff;border-bottom:3px solid #F1891B;padding:10px 26px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.filtro-bar label{font-family:'Montserrat',sans-serif;font-size:.75rem;font-weight:700;color:#00548A}
+.filtro-bar input[type=date]{border:1px solid #ccc;border-radius:5px;padding:4px 8px;font-size:.8rem;font-family:'Open Sans',sans-serif}
+.filtro-bar input[type=date]:focus{outline:2px solid #00548A}
+.btn-preset{background:#F0F2F5;border:1px solid #ccc;border-radius:14px;padding:4px 11px;font-size:.72rem;font-family:'Montserrat',sans-serif;font-weight:700;cursor:pointer;color:#555;transition:all .15s}
+.btn-preset:hover,.btn-preset.active{background:#00548A;color:#fff;border-color:#00548A}
+.btn-aplicar{background:#F1891B;color:#fff;border:none;border-radius:5px;padding:5px 14px;font-size:.78rem;font-family:'Montserrat',sans-serif;font-weight:700;cursor:pointer}
+.wrap{max-width:1380px;margin:0 auto;padding:16px 14px}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:#fff;border-radius:8px;border-top:4px solid #F1891B;box-shadow:0 1px 6px rgba(0,0,0,0.08);padding:14px;text-align:center}
+.kpi.bl{border-top-color:#00548A}.kpi.gr{border-top-color:#2e7d32}.kpi.pu{border-top-color:#9c27b0}
+.kv{font-family:'Montserrat',sans-serif;font-size:1.5rem;font-weight:800;color:#00548A}
+.kv.or{color:#F1891B}.kv.gr{color:#2e7d32}.kv.rd{color:#c62828}
+.kl{font-size:.73rem;color:#777;margin-top:2px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
+@media(max-width:760px){.g2{grid-template-columns:1fr}}
+.card{background:#fff;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,0.08);padding:16px;margin-bottom:16px}
+.card h3{font-family:'Montserrat',sans-serif;font-size:.87rem;font-weight:700;color:#00548A;margin-bottom:12px;text-transform:uppercase;letter-spacing:.4px;border-bottom:2px solid #F1891B;padding-bottom:6px}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+thead th{background:#00548A;color:#fff;padding:8px 10px;text-align:left;font-family:'Montserrat',sans-serif;font-weight:600;font-size:.76rem;white-space:nowrap}
+tbody tr:hover{background:#e8f1f9!important}
+td{border-bottom:1px solid #eaeef2;vertical-align:middle}
+.section-title{font-family:'Montserrat',sans-serif;font-size:.93rem;font-weight:800;color:#00548A;text-transform:uppercase;letter-spacing:.4px;margin:20px 0 8px;padding-left:10px;border-left:4px solid #F1891B}
+.sin-datos{text-align:center;color:#aaa;font-style:italic;padding:20px;font-size:.82rem}
+footer{background:#333;color:#bbb;text-align:center;padding:10px;font-size:.7rem;margin-top:20px}
+</style>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="sub">El Cristorante S.A. — Análisis de Performance Publicitaria</div>
+    <h1 id="hdr-titulo">Análisis Pauta Meta Ads — cargando...</h1>
+  </div>
+</header>
+
+<div class="filtro-bar">
+  <label>DESDE</label>
+  <input type="date" id="inp-desde" value="2026-11-01" min="2026-11-01" max="2026-11-30">
+  <label>HASTA</label>
+  <input type="date" id="inp-hasta" value="2026-11-30" min="2026-11-01" max="2026-11-30">
+  <button class="btn-aplicar" onclick="aplicar()">Aplicar</button>
+  <button class="btn-preset" onclick="setPreset(7)">7 d</button>
+  <button class="btn-preset" onclick="setPreset(14)">14 d</button>
+  <button class="btn-preset" onclick="setPreset(30)" id="btn30">30 d</button>
+  <button class="btn-preset" onclick="setPreset(60)">60 d</button>
+  <span style="font-size:.68rem;color:#888;font-style:italic;margin-left:auto">Solo campañas con gasto en el período seleccionado</span>
+</div>
+
+<div class="wrap">
+  <div class="kpi-row">
+    <div class="kpi bl"><div class="kv" id="kv-gasto">—</div><div class="kl">Gasto total</div></div>
+    <div class="kpi"><div class="kv or" id="kv-conv">—</div><div class="kl">Conversaciones WPP</div></div>
+    <div class="kpi"><div class="kv" id="kv-cpc">—</div><div class="kl">CPC promedio global</div></div>
+    <div class="kpi gr"><div class="kv gr" id="kv-cpc-web">—</div><div class="kl">CPC WEB (canal)</div></div>
+    <div class="kpi"><div class="kv or" id="kv-cpc-sal">—</div><div class="kl">CPC Salones (canal)</div></div>
+    <div class="kpi"><div class="kv" id="kv-camps">—</div><div class="kl">Campañas activas</div></div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <h3>Distribución del gasto por tipo de campaña</h3>
+      <div id="bars-tipo"></div>
+    </div>
+    <div class="card">
+      <h3>Hallazgos clave</h3>
+      <div id="hallazgos"></div>
+    </div>
+  </div>
+
+  <div class="section-title">Campañas WEB — WhatsApp conversions</div>
+  <div class="card">
+    <div style="font-size:.78rem;color:#666;margin-bottom:10px" id="resumen-web"></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Campaña</th><th>Gasto</th><th>% canal</th><th>Conv WPP</th><th>CPC</th><th>Estado</th></tr></thead>
+      <tbody id="tbody-web"></tbody>
+    </table></div>
+    <p style="font-size:.72rem;color:#888;margin-top:8px">🟢 Eficiente &lt; $1.500 &middot; 🟡 Aceptable $1.500–$2.500 &middot; 🔴 Caro &gt; $2.500 &middot; ⚫ Sin conversiones</p>
+  </div>
+
+  <div class="section-title">Campañas Salones + Calle</div>
+  <div class="card">
+    <div style="font-size:.78rem;color:#666;margin-bottom:10px" id="resumen-sal"></div>
+    <div class="tbl"><table>
+      <thead><tr><th>Campaña</th><th>Gasto</th><th>% canal</th><th>Conv WPP</th><th>CPC</th><th>Estado</th></tr></thead>
+      <tbody id="tbody-sal"></tbody>
+    </table></div>
+    <p style="font-size:.72rem;color:#888;margin-top:8px">Benchmark objetivo: &lt; $2.000/conv</p>
+  </div>
+
+  <div class="section-title">Campañas Branding / ECMM + Otras</div>
+  <div class="card">
+    <div class="tbl"><table>
+      <thead><tr><th>Campaña</th><th>Gasto</th><th>Tipo</th></tr></thead>
+      <tbody id="tbody-brand"></tbody>
+    </table></div>
+    <p style="font-size:.72rem;color:#888;margin-top:8px">Sin objetivo WPP — el impacto en negocio no es directamente medible.</p>
+  </div>
+</div>
+
+<footer id="pie">El Cristorante S.A. — IBACETA &middot; Análisis Pauta Meta Ads</footer>
+
+<script>
+const META_DATA   = [{"f": "2026-11-01", "c": "Branding / Awareness (TOFU)", "g": 46563.71, "cv": 0.0}, {"f": "2026-11-01", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 51491.2, "cv": 0.0}, {"f": "2026-11-01", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 15134.3, "cv": 1.0}, {"f": "2026-11-01", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 16354.72, "cv": 0.0}, {"f": "2026-11-01", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 33169.43, "cv": 6.0}, {"f": "2026-11-01", "c": "SALON | MENDOZA - Copia 17/7", "g": 154777.71, "cv": 75.0}, {"f": "2026-11-01", "c": "SALON | SAN JUAN - Copia 17/7", "g": 58912.49, "cv": 43.0}, {"f": "2026-11-01", "c": "SALON | SAN LUIS - Copia 17/7", "g": 75214.56, "cv": 22.0}, {"f": "2026-11-01", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 116320.81, "cv": 101.0}, {"f": "2026-11-01", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 34013.51, "cv": 39.0}, {"f": "2026-11-02", "c": "ANIVERSARIO VM | Trafico |  inscripciones", "g": 4136.15, "cv": 0.0}, {"f": "2026-11-02", "c": "Branding / Awareness (TOFU)", "g": 30870.2, "cv": 1.0}, {"f": "2026-11-02", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 47008.18, "cv": 0.0}, {"f": "2026-11-02", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 16895.92, "cv": 7.0}, {"f": "2026-11-02", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 8649.4, "cv": 3.0}, {"f": "2026-11-02", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 21812.3, "cv": 3.0}, {"f": "2026-11-02", "c": "SALON | MENDOZA - Copia 17/7", "g": 139715.39, "cv": 62.0}, {"f": "2026-11-02", "c": "SALON | SAN JUAN - Copia 17/7", "g": 52921.48, "cv": 34.0}, {"f": "2026-11-02", "c": "SALON | SAN LUIS - Copia 17/7", "g": 84777.34, "cv": 29.0}, {"f": "2026-11-02", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 166747.83, "cv": 122.0}, {"f": "2026-11-02", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 44352.78, "cv": 30.0}, {"f": "2026-11-03", "c": "ANIVERSARIO VM | Trafico |  inscripciones", "g": 6810.16, "cv": 0.0}, {"f": "2026-11-03", "c": "Branding / Awareness (TOFU)", "g": 32436.17, "cv": 0.0}, {"f": "2026-11-03", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 60280.92, "cv": 3.0}, {"f": "2026-11-03", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 31323.46, "cv": 4.0}, {"f": "2026-11-03", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 26950.0, "cv": 9.0}, {"f": "2026-11-03", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 52211.67, "cv": 12.0}, {"f": "2026-11-03", "c": "SALON | MENDOZA - Copia 17/7", "g": 271256.42, "cv": 124.0}, {"f": "2026-11-03", "c": "SALON | SAN JUAN - Copia 17/7", "g": 109168.7, "cv": 67.0}, {"f": "2026-11-03", "c": "SALON | SAN LUIS - Copia 17/7", "g": 148935.95, "cv": 62.0}, {"f": "2026-11-03", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 269792.8, "cv": 228.0}, {"f": "2026-11-03", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 69958.63, "cv": 88.0}, {"f": "2026-11-04", "c": "ANIVERSARIO VM | Trafico |  inscripciones", "g": 8389.64, "cv": 5.0}, {"f": "2026-11-04", "c": "Branding / Awareness (TOFU)", "g": 32710.21, "cv": 1.0}, {"f": "2026-11-04", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 51160.03, "cv": 1.0}, {"f": "2026-11-04", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 15898.15, "cv": 5.0}, {"f": "2026-11-04", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 13171.48, "cv": 3.0}, {"f": "2026-11-04", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 32270.82, "cv": 17.0}, {"f": "2026-11-04", "c": "SALON | MENDOZA - Copia 17/7", "g": 135553.7, "cv": 101.0}, {"f": "2026-11-04", "c": "SALON | SAN JUAN - Copia 17/7", "g": 54712.23, "cv": 53.0}, {"f": "2026-11-04", "c": "SALON | SAN LUIS - Copia 17/7", "g": 68430.31, "cv": 36.0}, {"f": "2026-11-04", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 124772.5, "cv": 176.0}, {"f": "2026-11-04", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 27795.1, "cv": 61.0}, {"f": "2026-11-05", "c": "ANIVERSARIO VM | Trafico |  inscripciones", "g": 2322.59, "cv": 0.0}, {"f": "2026-11-05", "c": "Branding / Awareness (TOFU)", "g": 32372.41, "cv": 0.0}, {"f": "2026-11-05", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 40976.01, "cv": 2.0}, {"f": "2026-11-05", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 18440.53, "cv": 4.0}, {"f": "2026-11-05", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 18701.24, "cv": 7.0}, {"f": "2026-11-05", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 27957.65, "cv": 14.0}, {"f": "2026-11-05", "c": "SALON | MENDOZA - Copia 17/7", "g": 165662.91, "cv": 93.0}, {"f": "2026-11-05", "c": "SALON | SAN JUAN - Copia 17/7", "g": 51005.94, "cv": 39.0}, {"f": "2026-11-05", "c": "SALON | SAN LUIS - Copia 17/7", "g": 87377.74, "cv": 36.0}, {"f": "2026-11-05", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 151292.07, "cv": 207.0}, {"f": "2026-11-05", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 37923.71, "cv": 60.0}, {"f": "2026-11-06", "c": "Branding / Awareness (TOFU)", "g": 35905.39, "cv": 0.0}, {"f": "2026-11-06", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 33274.82, "cv": 0.0}, {"f": "2026-11-06", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 16396.59, "cv": 2.0}, {"f": "2026-11-06", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 12654.83, "cv": 0.0}, {"f": "2026-11-06", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 22458.33, "cv": 19.0}, {"f": "2026-11-06", "c": "SALON | MENDOZA - Copia 17/7", "g": 124325.8, "cv": 79.0}, {"f": "2026-11-06", "c": "SALON | SAN JUAN - Copia 17/7", "g": 53440.61, "cv": 49.0}, {"f": "2026-11-06", "c": "SALON | SAN LUIS - Copia 17/7", "g": 67441.72, "cv": 27.0}, {"f": "2026-11-06", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 139319.22, "cv": 195.0}, {"f": "2026-11-06", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 34035.31, "cv": 67.0}, {"f": "2026-11-07", "c": "Branding / Awareness (TOFU)", "g": 34136.54, "cv": 0.0}, {"f": "2026-11-07", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 30666.5, "cv": 2.0}, {"f": "2026-11-07", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 11144.36, "cv": 2.0}, {"f": "2026-11-07", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 11055.75, "cv": 2.0}, {"f": "2026-11-07", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 19949.2, "cv": 6.0}, {"f": "2026-11-07", "c": "SALON | MENDOZA - Copia 17/7", "g": 123629.24, "cv": 73.0}, {"f": "2026-11-07", "c": "SALON | SAN JUAN - Copia 17/7", "g": 54729.6, "cv": 55.0}, {"f": "2026-11-07", "c": "SALON | SAN LUIS - Copia 17/7", "g": 62607.19, "cv": 27.0}, {"f": "2026-11-07", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 109290.37, "cv": 136.0}, {"f": "2026-11-07", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 30801.98, "cv": 61.0}, {"f": "2026-11-08", "c": "Branding / Awareness (TOFU)", "g": 35882.92, "cv": 0.0}, {"f": "2026-11-08", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 54523.66, "cv": 3.0}, {"f": "2026-11-08", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 10045.86, "cv": 4.0}, {"f": "2026-11-08", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 8105.72, "cv": 0.0}, {"f": "2026-11-08", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 16069.8, "cv": 7.0}, {"f": "2026-11-08", "c": "SALON | MENDOZA - Copia 17/7", "g": 85405.42, "cv": 48.0}, {"f": "2026-11-08", "c": "SALON | SAN JUAN - Copia 17/7", "g": 24695.99, "cv": 9.0}, {"f": "2026-11-08", "c": "SALON | SAN LUIS - Copia 17/7", "g": 32957.86, "cv": 5.0}, {"f": "2026-11-08", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 102824.8, "cv": 126.0}, {"f": "2026-11-08", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 23351.66, "cv": 37.0}, {"f": "2026-11-09", "c": "Branding / Awareness (TOFU)", "g": 42603.77, "cv": 0.0}, {"f": "2026-11-09", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 55527.52, "cv": 2.0}, {"f": "2026-11-09", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 15348.96, "cv": 1.0}, {"f": "2026-11-09", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 19565.33, "cv": 3.0}, {"f": "2026-11-09", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 29416.2, "cv": 5.0}, {"f": "2026-11-09", "c": "SALON | MENDOZA - Copia 17/7", "g": 116242.67, "cv": 59.0}, {"f": "2026-11-09", "c": "SALON | SAN JUAN - Copia 17/7", "g": 46447.45, "cv": 35.0}, {"f": "2026-11-09", "c": "SALON | SAN LUIS - Copia 17/7", "g": 75153.76, "cv": 23.0}, {"f": "2026-11-09", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 117307.79, "cv": 109.0}, {"f": "2026-11-09", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 26449.73, "cv": 24.0}, {"f": "2026-11-10", "c": "Branding / Awareness (TOFU)", "g": 35232.77, "cv": 0.0}, {"f": "2026-11-10", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 51134.81, "cv": 2.0}, {"f": "2026-11-10", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 31283.44, "cv": 6.0}, {"f": "2026-11-10", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 26759.72, "cv": 7.0}, {"f": "2026-11-10", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 52223.1, "cv": 20.0}, {"f": "2026-11-10", "c": "SALON | MENDOZA - Copia 17/7", "g": 280331.21, "cv": 116.0}, {"f": "2026-11-10", "c": "SALON | SAN JUAN - Copia 17/7", "g": 108968.04, "cv": 49.0}, {"f": "2026-11-10", "c": "SALON | SAN LUIS - Copia 17/7", "g": 148387.33, "cv": 26.0}, {"f": "2026-11-10", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 270130.06, "cv": 236.0}, {"f": "2026-11-10", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 70000.0, "cv": 64.0}, {"f": "2026-11-11", "c": "Branding / Awareness (TOFU)", "g": 32215.21, "cv": 0.0}, {"f": "2026-11-11", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 38337.79, "cv": 3.0}, {"f": "2026-11-11", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 25759.82, "cv": 9.0}, {"f": "2026-11-11", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 15215.81, "cv": 2.0}, {"f": "2026-11-11", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 39369.01, "cv": 19.0}, {"f": "2026-11-11", "c": "SALON | MENDOZA - Copia 17/7", "g": 216394.04, "cv": 113.0}, {"f": "2026-11-11", "c": "SALON | SAN JUAN - Copia 17/7", "g": 88502.95, "cv": 53.0}, {"f": "2026-11-11", "c": "SALON | SAN LUIS - Copia 17/7", "g": 115906.03, "cv": 41.0}, {"f": "2026-11-11", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 213590.66, "cv": 275.0}, {"f": "2026-11-11", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 55283.0, "cv": 88.0}, {"f": "2026-11-12", "c": "Branding / Awareness (TOFU)", "g": 32753.33, "cv": 0.0}, {"f": "2026-11-12", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 40130.08, "cv": 0.0}, {"f": "2026-11-12", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 16969.53, "cv": 9.0}, {"f": "2026-11-12", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 13858.56, "cv": 10.0}, {"f": "2026-11-12", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 23818.51, "cv": 12.0}, {"f": "2026-11-12", "c": "SALON | MENDOZA - Copia 17/7", "g": 137657.82, "cv": 129.0}, {"f": "2026-11-12", "c": "SALON | SAN JUAN - Copia 17/7", "g": 59476.07, "cv": 56.0}, {"f": "2026-11-12", "c": "SALON | SAN LUIS - Copia 17/7", "g": 75379.03, "cv": 42.0}, {"f": "2026-11-12", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 124837.99, "cv": 227.0}, {"f": "2026-11-12", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 39673.69, "cv": 100.0}, {"f": "2026-11-13", "c": "Branding / Awareness (TOFU)", "g": 32181.61, "cv": 0.0}, {"f": "2026-11-13", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 41601.13, "cv": 3.0}, {"f": "2026-11-13", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 15797.55, "cv": 9.0}, {"f": "2026-11-13", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 14504.62, "cv": 7.0}, {"f": "2026-11-13", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 26978.56, "cv": 13.0}, {"f": "2026-11-13", "c": "SALON | MENDOZA - Copia 17/7", "g": 170350.77, "cv": 129.0}, {"f": "2026-11-13", "c": "SALON | SAN JUAN - Copia 17/7", "g": 59094.85, "cv": 70.0}, {"f": "2026-11-13", "c": "SALON | SAN LUIS - Copia 17/7", "g": 84806.42, "cv": 50.0}, {"f": "2026-11-13", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 122973.11, "cv": 179.0}, {"f": "2026-11-13", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 41121.18, "cv": 132.0}, {"f": "2026-11-14", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 4969.14, "cv": 0.0}, {"f": "2026-11-14", "c": "Branding / Awareness (TOFU)", "g": 34124.7, "cv": 1.0}, {"f": "2026-11-14", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 33615.14, "cv": 3.0}, {"f": "2026-11-14", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 9685.39, "cv": 6.0}, {"f": "2026-11-14", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 9218.48, "cv": 3.0}, {"f": "2026-11-14", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 20961.2, "cv": 12.0}, {"f": "2026-11-14", "c": "SALON | MENDOZA - Copia 17/7", "g": 112066.11, "cv": 83.0}, {"f": "2026-11-14", "c": "SALON | SAN JUAN - Copia 17/7", "g": 45834.57, "cv": 36.0}, {"f": "2026-11-14", "c": "SALON | SAN LUIS - Copia 17/7", "g": 62250.1, "cv": 40.0}, {"f": "2026-11-14", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 124937.69, "cv": 217.0}, {"f": "2026-11-14", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 23557.8, "cv": 59.0}, {"f": "2026-11-15", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 5155.65, "cv": 0.0}, {"f": "2026-11-15", "c": "Branding / Awareness (TOFU)", "g": 44135.86, "cv": 0.0}, {"f": "2026-11-15", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 45166.25, "cv": 3.0}, {"f": "2026-11-15", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 14366.16, "cv": 4.0}, {"f": "2026-11-15", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 13012.14, "cv": 3.0}, {"f": "2026-11-15", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 27403.99, "cv": 13.0}, {"f": "2026-11-15", "c": "SALON | MENDOZA - Copia 17/7", "g": 163004.65, "cv": 110.0}, {"f": "2026-11-15", "c": "SALON | SAN JUAN - Copia 17/7", "g": 52394.99, "cv": 42.0}, {"f": "2026-11-15", "c": "SALON | SAN LUIS - Copia 17/7", "g": 69864.72, "cv": 30.0}, {"f": "2026-11-15", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 137561.77, "cv": 177.0}, {"f": "2026-11-15", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 37923.68, "cv": 65.0}, {"f": "2026-11-16", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 4369.98, "cv": 1.0}, {"f": "2026-11-16", "c": "Branding / Awareness (TOFU)", "g": 34432.45, "cv": 0.0}, {"f": "2026-11-16", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 66484.55, "cv": 1.0}, {"f": "2026-11-16", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 12377.98, "cv": 5.0}, {"f": "2026-11-16", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 8762.36, "cv": 6.0}, {"f": "2026-11-16", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 16810.71, "cv": 9.0}, {"f": "2026-11-16", "c": "SALON | MENDOZA - Copia 17/7", "g": 100046.42, "cv": 60.0}, {"f": "2026-11-16", "c": "SALON | SAN JUAN - Copia 17/7", "g": 41412.27, "cv": 33.0}, {"f": "2026-11-16", "c": "SALON | SAN LUIS - Copia 17/7", "g": 58654.6, "cv": 26.0}, {"f": "2026-11-16", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 139789.34, "cv": 172.0}, {"f": "2026-11-16", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 30877.91, "cv": 38.0}, {"f": "2026-11-17", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 4575.29, "cv": 0.0}, {"f": "2026-11-17", "c": "Branding / Awareness (TOFU)", "g": 30320.21, "cv": 0.0}, {"f": "2026-11-17", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 53531.8, "cv": 0.0}, {"f": "2026-11-17", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 31324.17, "cv": 10.0}, {"f": "2026-11-17", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 26940.78, "cv": 7.0}, {"f": "2026-11-17", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 52348.02, "cv": 22.0}, {"f": "2026-11-17", "c": "SALON | MENDOZA - Copia 17/7", "g": 305176.74, "cv": 128.0}, {"f": "2026-11-17", "c": "SALON | SAN JUAN - Copia 17/7", "g": 108984.51, "cv": 64.0}, {"f": "2026-11-17", "c": "SALON | SAN LUIS - Copia 17/7", "g": 148866.55, "cv": 44.0}, {"f": "2026-11-17", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 247014.78, "cv": 305.0}, {"f": "2026-11-17", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 65957.88, "cv": 87.0}, {"f": "2026-11-18", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 4586.12, "cv": 0.0}, {"f": "2026-11-18", "c": "Branding / Awareness (TOFU)", "g": 34786.82, "cv": 0.0}, {"f": "2026-11-18", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 50207.02, "cv": 0.0}, {"f": "2026-11-18", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 15607.57, "cv": 5.0}, {"f": "2026-11-18", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 17812.65, "cv": 6.0}, {"f": "2026-11-18", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 33679.83, "cv": 22.0}, {"f": "2026-11-18", "c": "SALON | MENDOZA - Copia 17/7", "g": 204050.39, "cv": 122.0}, {"f": "2026-11-18", "c": "SALON | SAN JUAN - Copia 17/7", "g": 69567.15, "cv": 61.0}, {"f": "2026-11-18", "c": "SALON | SAN LUIS - Copia 17/7", "g": 103252.59, "cv": 51.0}, {"f": "2026-11-18", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 131036.62, "cv": 218.0}, {"f": "2026-11-18", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 39829.41, "cv": 74.0}, {"f": "2026-11-19", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 4656.32, "cv": 1.0}, {"f": "2026-11-19", "c": "Branding / Awareness (TOFU)", "g": 33792.81, "cv": 0.0}, {"f": "2026-11-19", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 35513.56, "cv": 0.0}, {"f": "2026-11-19", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 17821.47, "cv": 6.0}, {"f": "2026-11-19", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 15071.92, "cv": 10.0}, {"f": "2026-11-19", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 28459.51, "cv": 20.0}, {"f": "2026-11-19", "c": "SALON | MENDOZA - Copia 17/7", "g": 160835.89, "cv": 95.0}, {"f": "2026-11-19", "c": "SALON | SAN JUAN - Copia 17/7", "g": 57469.34, "cv": 45.0}, {"f": "2026-11-19", "c": "SALON | SAN LUIS - Copia 17/7", "g": 78602.08, "cv": 32.0}, {"f": "2026-11-19", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 118429.76, "cv": 168.0}, {"f": "2026-11-19", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 32322.07, "cv": 66.0}, {"f": "2026-11-20", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 5795.79, "cv": 0.0}, {"f": "2026-11-20", "c": "Branding / Awareness (TOFU)", "g": 33869.73, "cv": 1.0}, {"f": "2026-11-20", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 32885.64, "cv": 0.0}, {"f": "2026-11-20", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 15031.2, "cv": 8.0}, {"f": "2026-11-20", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 11611.55, "cv": 6.0}, {"f": "2026-11-20", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 21876.25, "cv": 7.0}, {"f": "2026-11-20", "c": "SALON | MENDOZA - Copia 17/7", "g": 136456.28, "cv": 84.0}, {"f": "2026-11-20", "c": "SALON | SAN JUAN - Copia 17/7", "g": 45463.99, "cv": 32.0}, {"f": "2026-11-20", "c": "SALON | SAN LUIS - Copia 17/7", "g": 63953.32, "cv": 31.0}, {"f": "2026-11-20", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 136874.98, "cv": 197.0}, {"f": "2026-11-20", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 33312.43, "cv": 61.0}, {"f": "2026-11-21", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 5860.85, "cv": 0.0}, {"f": "2026-11-21", "c": "Branding / Awareness (TOFU)", "g": 33662.12, "cv": 0.0}, {"f": "2026-11-21", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 31158.5, "cv": 0.0}, {"f": "2026-11-21", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 18680.55, "cv": 3.0}, {"f": "2026-11-21", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 14172.83, "cv": 9.0}, {"f": "2026-11-21", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 27990.91, "cv": 16.0}, {"f": "2026-11-21", "c": "SALON | MENDOZA - Copia 17/7", "g": 152786.02, "cv": 76.0}, {"f": "2026-11-21", "c": "SALON | SAN JUAN - Copia 17/7", "g": 59409.35, "cv": 52.0}, {"f": "2026-11-21", "c": "SALON | SAN LUIS - Copia 17/7", "g": 70394.01, "cv": 28.0}, {"f": "2026-11-21", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 169561.91, "cv": 240.0}, {"f": "2026-11-21", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 39378.05, "cv": 49.0}, {"f": "2026-11-22", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 6604.74, "cv": 0.0}, {"f": "2026-11-22", "c": "Branding / Awareness (TOFU)", "g": 43034.47, "cv": 0.0}, {"f": "2026-11-22", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 53690.73, "cv": 0.0}, {"f": "2026-11-22", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 12036.03, "cv": 2.0}, {"f": "2026-11-22", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 6320.3, "cv": 4.0}, {"f": "2026-11-22", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 17706.04, "cv": 7.0}, {"f": "2026-11-22", "c": "SALON | MENDOZA - Copia 17/7", "g": 104480.95, "cv": 60.0}, {"f": "2026-11-22", "c": "SALON | SAN JUAN - Copia 17/7", "g": 31396.45, "cv": 26.0}, {"f": "2026-11-22", "c": "SALON | SAN LUIS - Copia 17/7", "g": 37848.84, "cv": 22.0}, {"f": "2026-11-22", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 73810.28, "cv": 115.0}, {"f": "2026-11-22", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 19544.76, "cv": 30.0}, {"f": "2026-11-23", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 2604.77, "cv": 1.0}, {"f": "2026-11-23", "c": "Branding / Awareness (TOFU)", "g": 40255.6, "cv": 0.0}, {"f": "2026-11-23", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 48792.08, "cv": 2.0}, {"f": "2026-11-23", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 7988.33, "cv": 2.0}, {"f": "2026-11-23", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 7726.27, "cv": 4.0}, {"f": "2026-11-23", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 17534.9, "cv": 8.0}, {"f": "2026-11-23", "c": "SALON | MENDOZA - Copia 17/7", "g": 104352.7, "cv": 41.0}, {"f": "2026-11-23", "c": "SALON | SAN JUAN - Copia 17/7", "g": 39296.19, "cv": 26.0}, {"f": "2026-11-23", "c": "SALON | SAN LUIS - Copia 17/7", "g": 54032.76, "cv": 25.0}, {"f": "2026-11-23", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 137570.58, "cv": 121.0}, {"f": "2026-11-23", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 32137.97, "cv": 38.0}, {"f": "2026-11-24", "c": "APERTURA TUNUYAN | Trafico |  inscripciones", "g": 3900.99, "cv": 1.0}, {"f": "2026-11-24", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 7197.54, "cv": 0.0}, {"f": "2026-11-24", "c": "Branding / Awareness (TOFU)", "g": 26741.86, "cv": 0.0}, {"f": "2026-11-24", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 48310.15, "cv": 1.0}, {"f": "2026-11-24", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 31325.0, "cv": 9.0}, {"f": "2026-11-24", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 26950.0, "cv": 7.0}, {"f": "2026-11-24", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 52495.31, "cv": 15.0}, {"f": "2026-11-24", "c": "SALON | MENDOZA - Copia 17/7", "g": 315332.77, "cv": 122.0}, {"f": "2026-11-24", "c": "SALON | SAN JUAN - Copia 17/7", "g": 109199.93, "cv": 56.0}, {"f": "2026-11-24", "c": "SALON | SAN LUIS - Copia 17/7", "g": 148673.66, "cv": 30.0}, {"f": "2026-11-24", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 270360.72, "cv": 253.0}, {"f": "2026-11-24", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 70000.0, "cv": 62.0}, {"f": "2026-11-25", "c": "APERTURA TUNUYAN | Trafico |  inscripciones", "g": 4586.01, "cv": 0.0}, {"f": "2026-11-25", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 4264.95, "cv": 1.0}, {"f": "2026-11-25", "c": "Branding / Awareness (TOFU)", "g": 33834.73, "cv": 0.0}, {"f": "2026-11-25", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 52518.14, "cv": 0.0}, {"f": "2026-11-25", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 19025.26, "cv": 7.0}, {"f": "2026-11-25", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 17146.77, "cv": 7.0}, {"f": "2026-11-25", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 35693.27, "cv": 6.0}, {"f": "2026-11-25", "c": "SALON | MENDOZA - Copia 17/7", "g": 201479.41, "cv": 115.0}, {"f": "2026-11-25", "c": "SALON | SAN JUAN - Copia 17/7", "g": 73761.7, "cv": 61.0}, {"f": "2026-11-25", "c": "SALON | SAN LUIS - Copia 17/7", "g": 91471.94, "cv": 38.0}, {"f": "2026-11-25", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 159204.72, "cv": 242.0}, {"f": "2026-11-25", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 47138.77, "cv": 79.0}, {"f": "2026-11-26", "c": "APERTURA TUNUYAN | Trafico |  inscripciones", "g": 6506.22, "cv": 0.0}, {"f": "2026-11-26", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 2949.4, "cv": 0.0}, {"f": "2026-11-26", "c": "Branding / Awareness (TOFU)", "g": 32625.03, "cv": 0.0}, {"f": "2026-11-26", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 39253.36, "cv": 1.0}, {"f": "2026-11-26", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 18718.06, "cv": 4.0}, {"f": "2026-11-26", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 15996.02, "cv": 8.0}, {"f": "2026-11-26", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 34034.83, "cv": 20.0}, {"f": "2026-11-26", "c": "SALON | MENDOZA - Copia 17/7", "g": 176212.12, "cv": 97.0}, {"f": "2026-11-26", "c": "SALON | SAN JUAN - Copia 17/7", "g": 67743.55, "cv": 56.0}, {"f": "2026-11-26", "c": "SALON | SAN LUIS - Copia 17/7", "g": 90325.84, "cv": 31.0}, {"f": "2026-11-26", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 162365.05, "cv": 237.0}, {"f": "2026-11-26", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 36962.67, "cv": 60.0}, {"f": "2026-11-27", "c": "APERTURA TUNUYAN | Trafico |  inscripciones", "g": 5758.46, "cv": 0.0}, {"f": "2026-11-27", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 7220.68, "cv": 3.0}, {"f": "2026-11-27", "c": "Branding / Awareness (TOFU)", "g": 30144.25, "cv": 0.0}, {"f": "2026-11-27", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 42101.92, "cv": 0.0}, {"f": "2026-11-27", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 22244.25, "cv": 7.0}, {"f": "2026-11-27", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 19464.65, "cv": 7.0}, {"f": "2026-11-27", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 30744.47, "cv": 16.0}, {"f": "2026-11-27", "c": "SALON | MENDOZA - Copia 17/7", "g": 210771.7, "cv": 88.0}, {"f": "2026-11-27", "c": "SALON | SAN JUAN - Copia 17/7", "g": 65115.81, "cv": 32.0}, {"f": "2026-11-27", "c": "SALON | SAN LUIS - Copia 17/7", "g": 103121.29, "cv": 27.0}, {"f": "2026-11-27", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 141256.5, "cv": 178.0}, {"f": "2026-11-27", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 40153.91, "cv": 54.0}, {"f": "2026-11-28", "c": "APERTURA TUNUYAN | Trafico |  inscripciones", "g": 5702.82, "cv": 0.0}, {"f": "2026-11-28", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 4157.31, "cv": 0.0}, {"f": "2026-11-28", "c": "Branding / Awareness (TOFU)", "g": 38364.06, "cv": 0.0}, {"f": "2026-11-28", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 30000.83, "cv": 0.0}, {"f": "2026-11-28", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 13959.94, "cv": 3.0}, {"f": "2026-11-28", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 14164.47, "cv": 3.0}, {"f": "2026-11-28", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 21597.64, "cv": 8.0}, {"f": "2026-11-28", "c": "SALON | MENDOZA - Copia 17/7", "g": 147950.06, "cv": 74.0}, {"f": "2026-11-28", "c": "SALON | SAN JUAN - Copia 17/7", "g": 49082.22, "cv": 26.0}, {"f": "2026-11-28", "c": "SALON | SAN LUIS - Copia 17/7", "g": 68988.27, "cv": 29.0}, {"f": "2026-11-28", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 134940.19, "cv": 184.0}, {"f": "2026-11-28", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 33650.17, "cv": 38.0}, {"f": "2026-11-29", "c": "APERTURA TUNUYAN | Trafico |  inscripciones", "g": 9142.18, "cv": 0.0}, {"f": "2026-11-29", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 5461.51, "cv": 0.0}, {"f": "2026-11-29", "c": "Branding / Awareness (TOFU)", "g": 38104.26, "cv": 0.0}, {"f": "2026-11-29", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 42779.93, "cv": 0.0}, {"f": "2026-11-29", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 9998.47, "cv": 5.0}, {"f": "2026-11-29", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 7277.55, "cv": 5.0}, {"f": "2026-11-29", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 23508.01, "cv": 5.0}, {"f": "2026-11-29", "c": "SALON | MENDOZA - Copia 17/7", "g": 100910.24, "cv": 46.0}, {"f": "2026-11-29", "c": "SALON | SAN JUAN - Copia 17/7", "g": 34990.27, "cv": 31.0}, {"f": "2026-11-29", "c": "SALON | SAN LUIS - Copia 17/7", "g": 39055.17, "cv": 15.0}, {"f": "2026-11-29", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 97118.65, "cv": 132.0}, {"f": "2026-11-29", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 20055.97, "cv": 41.0}, {"f": "2026-11-30", "c": "APERTURA TUNUYAN | Trafico |  inscripciones", "g": 5483.72, "cv": 0.0}, {"f": "2026-11-30", "c": "BRANDING | LANZAMIENTO TUNUYÁN", "g": 3722.99, "cv": 0.0}, {"f": "2026-11-30", "c": "Branding / Awareness (TOFU)", "g": 34077.48, "cv": 0.0}, {"f": "2026-11-30", "c": "ECMM | VENTA | EQUIPAMIENTO", "g": 46844.67, "cv": 0.0}, {"f": "2026-11-30", "c": "SALON ALAMEDA | ESCALA - FIH 350 y 550", "g": 19165.33, "cv": 4.0}, {"f": "2026-11-30", "c": "SALON ALAMEDA | ESCALA - M5000 y MT17", "g": 15407.96, "cv": 3.0}, {"f": "2026-11-30", "c": "SALON | CÓRDOBA - Copia 17/7", "g": 30558.28, "cv": 16.0}, {"f": "2026-11-30", "c": "SALON | MENDOZA - Copia 17/7", "g": 178651.59, "cv": 86.0}, {"f": "2026-11-30", "c": "SALON | SAN JUAN - Copia 17/7", "g": 69847.89, "cv": 53.0}, {"f": "2026-11-30", "c": "SALON | SAN LUIS - Copia 17/7", "g": 91869.05, "cv": 45.0}, {"f": "2026-11-30", "c": "WEB | Equipamiento Profesional (B2B) - WSP 0368 (17/7)", "g": 158666.19, "cv": 154.0}, {"f": "2026-11-30", "c": "WEB | Hogar (B2C) - WSP 0368 (17/7)", "g": 39947.04, "cv": 36.0}];
+const META_MAX    = '2026-11-30';
+
+// ── Utilidades ────────────────────────────────────────────────────────────────
+const fmtM   = v => '$' + (v/1e6).toFixed(2) + 'M';
+const fmtK   = v => '$' + (v/1e3).toFixed(0) + 'k';
+const fmtArs = v => '$' + Math.round(v).toLocaleString('es-AR');
+const fmtPct = v => v.toFixed(1) + '%';
+
+function tipoCampa(n) {
+  n = (n || '').toUpperCase();
+  if (n.includes('HOT SALE')) return 'HOT SALE';
+  if (n.startsWith('WEB'))    return 'WEB';
+  if (n.includes('ECMM'))     return 'BRANDING';
+  if (n.includes('SALON') || n.includes('CALLE')) return 'SALON/CALLE';
+  return 'OTRO';
+}
+
+function cleanCamp(n, tipo) {
+  n = String(n);
+  if (tipo === 'WEB') {
+    return n.replace(/^WEB \| WPP \| /, '')
+            .replace(/ \| ABO \| REGULAR.*$/, '')
+            .replace(/ \| ABO \|.*$/, '')
+            .replace(/ \| .*$/, '')
+            .trim();
+  }
+  if (tipo === 'SALON/CALLE' || tipo === 'HOT SALE') {
+    return n.replace(/^SALON \| /, '')
+            .replace(/^CALLE \| WPP \| EQUIPAMIENTO.*/, 'CALLE | EQUIPAMIENTO')
+            .replace(/ \| WPP \| GENERAL.*$/, '')
+            .replace(/ \| WPP \| CLIENTIFY.*$/, '')
+            .replace(/^REFUERZO - SALON \| /, 'REFUERZO | ')
+            .replace(/^HOT SALE 2026 \| /, 'HOT SALE | ')
+            .replace('HOT SALE WEB 2026', 'HOT SALE | WEB')
+            .trim();
+  }
+  if (tipo === 'BRANDING') {
+    return n.replace(/^ECMM \| /, '').replace(/ \| ABO \|.*$/, '').replace(/ \| CBO \|.*$/, '').trim();
+  }
+  return n;
+}
+
+function cpcColor(cpc) {
+  if (!cpc || isNaN(cpc)) return '#9E9E9E';
+  if (cpc < 1500) return '#2e7d32';
+  if (cpc < 2500) return '#e65100';
+  return '#c62828';
+}
+function cpcEstado(cpc) {
+  if (!cpc || isNaN(cpc)) return '⚫ Sin conv';
+  if (cpc < 1500) return '🟢 Eficiente';
+  if (cpc < 2500) return '🟡 Aceptable';
+  return '🔴 Caro';
+}
+
+// ── Preset ───────────────────────────────────────────────────────────────────
+function setPreset(dias) {
+  document.querySelectorAll('.btn-preset').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  const hasta = new Date(META_MAX + 'T00:00:00');
+  const desde = new Date(hasta);
+  desde.setDate(hasta.getDate() - dias + 1);
+  document.getElementById('inp-hasta').value = META_MAX;
+  document.getElementById('inp-desde').value = desde.toISOString().slice(0,10);
+  aplicar();
+}
+
+// ── Aplicar ───────────────────────────────────────────────────────────────────
+function aplicar() {
+  const desde = document.getElementById('inp-desde').value;
+  const hasta  = document.getElementById('inp-hasta').value;
+  if (!desde || !hasta || desde > hasta) { alert('Rango inválido.'); return; }
+
+  // Filtrar por fecha
+  const filt = META_DATA.filter(r => r.f >= desde && r.f <= hasta);
+
+  // Agregar por campaña
+  const byCamp = {};
+  filt.forEach(r => {
+    if (!byCamp[r.c]) byCamp[r.c] = {g: 0, cv: 0, tipo: tipoCampa(r.c)};
+    byCamp[r.c].g  += r.g;
+    byCamp[r.c].cv += r.cv;
+  });
+
+  // Solo campañas con gasto > 0
+  const camps = Object.entries(byCamp)
+    .filter(([,d]) => d.g > 0)
+    .map(([c, d]) => ({
+      c, g: d.g, cv: d.cv,
+      tipo: d.tipo,
+      cpc: d.cv > 0 ? d.g / d.cv : null,
+      nombre: cleanCamp(c, d.tipo),
+    }));
+
+  const totG  = camps.reduce((s,r) => s + r.g, 0);
+  const totCv = camps.reduce((s,r) => s + r.cv, 0);
+  const cpcG  = totCv > 0 ? totG / totCv : null;
+
+  const byTipo = {};
+  camps.forEach(r => {
+    if (!byTipo[r.tipo]) byTipo[r.tipo] = {g: 0, cv: 0};
+    byTipo[r.tipo].g  += r.g;
+    byTipo[r.tipo].cv += r.cv;
+  });
+
+  const webG  = byTipo['WEB']?.g || 0;
+  const webCv = byTipo['WEB']?.cv || 0;
+  const salG  = (byTipo['SALON/CALLE']?.g || 0) + (byTipo['HOT SALE']?.g || 0);
+  const salCv = (byTipo['SALON/CALLE']?.cv || 0) + (byTipo['HOT SALE']?.cv || 0);
+
+  // KPIs
+  document.getElementById('kv-gasto').textContent   = fmtM(totG);
+  document.getElementById('kv-conv').textContent    = totCv.toFixed(0);
+  document.getElementById('kv-cpc').textContent     = cpcG ? fmtArs(cpcG) : '—';
+  document.getElementById('kv-cpc-web').textContent = webCv > 0 ? fmtArs(webG/webCv) : '—';
+  document.getElementById('kv-cpc-sal').textContent = salCv > 0 ? fmtArs(salG/salCv) : '—';
+  document.getElementById('kv-camps').textContent   = camps.length;
+
+  // Título
+  const dias = Math.round((new Date(hasta) - new Date(desde)) / 86400000) + 1;
+  const dsFmt = desde.split('-').reverse().join('/');
+  const htFmt = hasta.split('-').reverse().join('/');
+  document.getElementById('hdr-titulo').textContent =
+    `Análisis Pauta Meta Ads — ${dsFmt} al ${htFmt} (${dias} días)`;
+
+  renderTipo(byTipo, totG);
+  renderTabla('tbody-web',   'resumen-web', camps, 'WEB',          totG);
+  renderTabla('tbody-sal',   'resumen-sal', camps, 'SALON/CALLE',  totG, true);
+  renderBrand(camps);
+  renderHallazgos(camps, byTipo, totG, cpcG);
+
+  document.getElementById('pie').textContent =
+    `El Cristorante S.A. — IBACETA · Análisis Pauta Meta Ads · ${dsFmt} al ${htFmt} · ${filt.length} registros`;
+}
+
+// ── Render: barras por tipo ───────────────────────────────────────────────────
+function renderTipo(byTipo, totG) {
+  const order = [['WEB','#00548A'],['SALON/CALLE','#F1891B'],['BRANDING','#9c27b0'],['HOT SALE','#2e7d32'],['OTRO','#aaa']];
+  const maxG  = Math.max(...Object.values(byTipo).map(d => d.g), 1);
+  let h = '';
+  order.forEach(([t, col]) => {
+    const d = byTipo[t];
+    if (!d || d.g === 0) return;
+    const w    = d.g / maxG * 100;
+    const cpc  = d.cv > 0 ? fmtArs(d.g / d.cv) : 'N/A';
+    const pct  = (d.g / totG * 100).toFixed(1);
+    h += `<div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:.79rem;margin-bottom:3px">
+        <span style="font-weight:700;color:${col}">${t}</span>
+        <span style="color:#555">${fmtM(d.g)} · ${pct}% · ${d.cv.toFixed(0)} conv · CPC ${cpc}</span>
+      </div>
+      <div style="height:18px;background:#f0f0f0;border-radius:4px;overflow:hidden">
+        <div style="width:${w.toFixed(1)}%;height:100%;background:${col};border-radius:4px;opacity:.85"></div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('bars-tipo').innerHTML = h || '<div class="sin-datos">Sin datos</div>';
+}
+
+// ── Render: tabla campañas ────────────────────────────────────────────────────
+function renderTabla(tbodyId, resumenId, camps, tipo, totG, incluirHS) {
+  const rows = camps
+    .filter(r => r.tipo === tipo || (incluirHS && r.tipo === 'HOT SALE'))
+    .sort((a,b) => (a.cpc||9e9) - (b.cpc||9e9));
+  const canalG  = rows.reduce((s,r) => s + r.g, 0);
+  const canalCv = rows.reduce((s,r) => s + r.cv, 0);
+  const canalCpc = canalCv > 0 ? canalG / canalCv : null;
+  const maxG = Math.max(...rows.map(r => r.g), 1);
+
+  if (resumenId) {
+    const col = tipo === 'WEB' ? '#2e7d32' : '#e65100';
+    document.getElementById(resumenId).innerHTML =
+      `Gasto total: <strong>${fmtM(canalG)}</strong> &middot; Conversaciones: <strong>${canalCv.toFixed(0)}</strong> &middot; CPC canal: <strong style="color:${col}">${canalCpc ? fmtArs(canalCpc) : '—'}</strong>`;
+  }
+
+  if (!rows.length) {
+    document.getElementById(tbodyId).innerHTML = `<tr><td colspan="6" class="sin-datos">Sin campañas activas en el período</td></tr>`;
+    return;
+  }
+
+  let h = '';
+  rows.forEach((r, i) => {
+    const bw   = Math.round(r.g / maxG * 100);
+    const pct  = (r.g / canalG * 100).toFixed(1);
+    const col  = tipo === 'WEB' ? '#00548A' : '#F1891B';
+    const cpcC = cpcColor(r.cpc);
+    const cpcS = r.cpc ? fmtArs(r.cpc) : '—';
+    const est  = cpcEstado(r.cpc);
+    const tag  = r.tipo === 'HOT SALE'
+      ? '<span style="background:#e8f5e9;color:#2e7d32;padding:1px 6px;border-radius:5px;font-size:.65rem;font-weight:700;margin-left:6px">HOT SALE</span>' : '';
+    h += `<tr style="${i%2===0?'background:#f7fafd':''}">
+      <td style="padding:8px 10px;font-weight:600;font-size:.82rem">${r.nombre}${tag}</td>
+      <td style="padding:8px 10px;font-size:.82rem">
+        ${fmtM(r.g)}
+        <div style="height:5px;background:#e0e0e0;border-radius:3px;margin-top:3px;overflow:hidden">
+          <div style="width:${bw}%;height:100%;background:${col};border-radius:3px;opacity:.7"></div>
+        </div>
+      </td>
+      <td style="padding:8px 10px;text-align:center;font-size:.82rem">${pct}%</td>
+      <td style="padding:8px 10px;text-align:center;font-weight:700;font-size:.88rem">${r.cv.toFixed(0)}</td>
+      <td style="padding:8px 10px;text-align:center;font-weight:800;color:${cpcC};font-size:.88rem">${cpcS}</td>
+      <td style="padding:8px 10px;text-align:center;font-size:.75rem">${est}</td>
+    </tr>`;
+  });
+  document.getElementById(tbodyId).innerHTML = h;
+}
+
+// ── Render: branding + otro ───────────────────────────────────────────────────
+function renderBrand(camps) {
+  const rows = camps.filter(r => r.tipo === 'BRANDING' || r.tipo === 'OTRO')
+                    .sort((a,b) => b.g - a.g);
+  if (!rows.length) {
+    document.getElementById('tbody-brand').innerHTML = `<tr><td colspan="3" class="sin-datos">Sin campañas en el período</td></tr>`;
+    return;
+  }
+  let h = '';
+  rows.forEach((r, i) => {
+    const tipoLbl = r.tipo === 'BRANDING'
+      ? '<span style="background:#f3e5f5;color:#7b1fa2;padding:1px 6px;border-radius:5px;font-size:.65rem;font-weight:700">BRANDING</span>'
+      : '<span style="background:#f5f5f5;color:#555;padding:1px 6px;border-radius:5px;font-size:.65rem;font-weight:700">OTRO</span>';
+    h += `<tr style="${i%2===0?'background:#f7fafd':''}">
+      <td style="padding:8px 10px;font-size:.82rem;font-weight:600">${r.nombre}</td>
+      <td style="padding:8px 10px;font-size:.82rem;font-weight:700">${fmtM(r.g)}</td>
+      <td style="padding:8px 10px">${tipoLbl}</td>
+    </tr>`;
+  });
+  document.getElementById('tbody-brand').innerHTML = h;
+}
+
+// ── Render: hallazgos automáticos ─────────────────────────────────────────────
+function renderHallazgos(camps, byTipo, totG, cpcG) {
+  const HCOL = {
+    alert:   ['#fdecea','#c62828'],
+    warning: ['#fff8e1','#e65100'],
+    success: ['#e8f5e9','#2e7d32'],
+    info:    ['#e3f2fd','#1565c0'],
+  };
+  function h(nivel, titulo, desc) {
+    const [bg, tc] = HCOL[nivel];
+    return `<div style="background:${bg};border-left:4px solid ${tc};border-radius:6px;padding:11px 14px;margin-bottom:9px">
+      <div style="font-family:'Montserrat',sans-serif;font-weight:700;font-size:.84rem;color:${tc};margin-bottom:3px">${titulo}</div>
+      <div style="font-size:.78rem;color:#555;line-height:1.5">${desc}</div>
+    </div>`;
+  }
+
+  const web = camps.filter(r => r.tipo === 'WEB' && r.g > 0);
+  const sal = camps.filter(r => (r.tipo === 'SALON/CALLE' || r.tipo === 'HOT SALE') && r.g > 0);
+  const brand = camps.filter(r => r.tipo === 'BRANDING' && r.g > 0);
+  let html = '';
+
+  // 1. Campañas sin conversiones con gasto significativo
+  const sinConv = camps.filter(r => r.cv === 0 && r.g > 50000);
+  if (sinConv.length) {
+    const lista = sinConv.map(r => `${r.nombre} (${fmtK(r.g)})`).join(', ');
+    html += h('alert', `${sinConv.length} campaña${sinConv.length>1?'s':''} con gasto sin conversiones`,
+      `${lista}. Revisar objetivo, creatividad o audiencia — cada peso gastado no genera WPP.`);
+  }
+
+  // 2. Campaña WEB más cara vs más barata
+  const webConConv = web.filter(r => r.cpc);
+  if (webConConv.length >= 2) {
+    const cara   = webConConv.reduce((a,b) => b.cpc > a.cpc ? b : a);
+    const barata = webConConv.reduce((a,b) => b.cpc < a.cpc ? b : a);
+    const ratio  = cara.cpc / barata.cpc;
+    if (ratio > 2) {
+      html += h('warning', `${cara.nombre} es ${ratio.toFixed(0)}x más cara que ${barata.nombre}`,
+        `CPC más caro: ${fmtArs(cara.cpc)} (${fmtK(cara.g)} gastados, ${cara.cv.toFixed(0)} conv). ` +
+        `CPC más barato: ${fmtArs(barata.cpc)} (${fmtK(barata.g)} gastados, ${barata.cv.toFixed(0)} conv). ` +
+        `Evaluar reasignar presupuesto hacia la campaña eficiente.`);
+    }
+  }
+
+  // 3. Mejor CPC WEB
+  if (webConConv.length) {
+    const mejor = webConConv.reduce((a,b) => b.cpc < a.cpc ? b : a);
+    if (mejor.cpc < 1500) {
+      html += h('success', `${mejor.nombre} tiene el mejor CPC WEB (${fmtArs(mejor.cpc)})`,
+        `${mejor.cv.toFixed(0)} conversaciones con ${fmtK(mejor.g)} invertidos. Candidato a escalar presupuesto.`);
+    }
+  }
+
+  // 4. Mejor CPC Salones
+  const salConConv = sal.filter(r => r.cpc);
+  if (salConConv.length) {
+    const mejor = salConConv.reduce((a,b) => b.cpc < a.cpc ? b : a);
+    html += h(mejor.cpc < 2000 ? 'success' : 'info', `${mejor.nombre} tiene el mejor CPC de salones (${fmtArs(mejor.cpc)})`,
+      `${mejor.cv.toFixed(0)} conversaciones con ${fmtK(mejor.g)}. ` +
+      (mejor.cpc < 2000 ? 'Estructura y creatividad funcionan — replicar en otras ciudades.' : 'Aceptable, pero hay margen para mejorar.'));
+  }
+
+  // 5. Salones más caros
+  const salCaros = salConConv.filter(r => r.cpc > 3000).sort((a,b) => b.cpc - a.cpc);
+  if (salCaros.length) {
+    const lista = salCaros.slice(0,3).map(r => `${r.nombre} (${fmtArs(r.cpc)})`).join(', ');
+    html += h('warning', `CPC elevado en salones: ${salCaros.length} campaña${salCaros.length>1?'s':''} sobre $3.000`,
+      `${lista}. Revisar audiencia y zona de entrega — puede ser mercado pequeño o presupuesto excesivo.`);
+  }
+
+  // 6. Branding sin WPP
+  if (brand.length) {
+    const bG = brand.reduce((s,r) => s + r.g, 0);
+    html += h('info', `Branding: ${fmtM(bG)} sin objetivo WPP (${brand.length} campaña${brand.length>1?'s':''} ECMM)`,
+      `Sin conversaciones WPP, el impacto en negocio no es medible. ` +
+      `Evaluar migrar a objetivo ThruPlay (video) para construir audiencias cálidas antes de las campañas de conversión.`);
+  }
+
+  // 7. Concentración de gasto
+  const topCamp = camps.filter(r => r.g > 0).sort((a,b) => b.g - a.g).slice(0,3);
+  const topPct  = topCamp.reduce((s,r) => s + r.g, 0) / totG * 100;
+  if (topPct > 60 && camps.length > 4) {
+    html += h('info', `Top 3 campañas concentran el ${topPct.toFixed(0)}% del gasto`,
+      topCamp.map(r => `${r.nombre}: ${fmtK(r.g)} (${(r.g/totG*100).toFixed(0)}%)`).join(' · '));
+  }
+
+  document.getElementById('hallazgos').innerHTML = html ||
+    '<div class="sin-datos">Sin hallazgos significativos en el período seleccionado</div>';
+}
+
+// Iniciar con valores por defecto
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('btn30').classList.add('active');
+  aplicar();
+});
+</script>
+<div id="_ibaceta_ts" style="position:fixed;bottom:14px;right:14px;z-index:99999;
+font-family:Arial,sans-serif;font-size:11px;padding:5px 12px;border-radius:20px;
+background:rgba(15,15,25,.93);color:#ddd;box-shadow:0 2px 10px rgba(0,0,0,.55);
+border-left:4px solid #3fb950;pointer-events:none;line-height:1.5">
+  &#9201; <b>Generado:</b> 01/12/2026 08:14
+</div>
+<script>
+(function(){
+  var gen=new Date("2026-12-01T08:14:49"),hrs=(new Date()-gen)/3600000;
+  var el=document.getElementById("_ibaceta_ts");if(!el)return;
+  if(hrs>24){el.style.borderColor="#f85149";el.style.color="#ffcccc";
+    el.innerHTML+=" &nbsp;<span style=\"color:#f85149;font-weight:bold\">&#9888; +24h</span>";}
+  else if(hrs>12){el.style.borderColor="#f8961e";}
+})();
+</script>
+</body>
+</html>
