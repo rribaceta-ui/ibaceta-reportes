@@ -492,7 +492,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-01b";
+const VERSION="2026-12-01c";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -652,6 +652,11 @@ let multiAbierto=null, _multiScroll=0;
 // sistema. La lista la escribe el sincronizador; si todavia no existe, no se filtra
 // nada en vez de inventar un criterio.
 let vendActivos=null, vendPorDiv={};
+// Quien tiene cartera de CONTADO, con su salon y cuantos clientes (01/12/2026).
+// Documento propio en `config` porque gerencia ya no se baja los 21.655 documentos
+// sino la cartera del vendedor que elige: sacar la lista de la cartera cargada era
+// un circulo -- el desplegable para elegir vendedor se llenaba despues de usarlo.
+let vendContado=null, contadoErr="";
 
 // ---------- Clientes del beneficio interno ----------
 // No son clientes comerciales: son empleados (y cuentas de la familia y empresas
@@ -859,6 +864,10 @@ function escuchar(){
       .then(d=>{ if(d.exists){ metricasRed=d.data(); pintar(); } })
       .catch(()=>{});
   }
+
+  db.collection("config").doc("vendedores_contado").get()
+    .then(d=>{ if(d.exists){ vendContado=d.data().usuarios||[]; pintar(); } })
+    .catch(()=>{});
 
   db.collection("config").doc("vendedores_activos").get()
     .then(d=>{ if(d.exists){ vendActivos=new Set(d.data().usuarios||[]);
@@ -1441,6 +1450,13 @@ function irA(v){ vista=v; marcarNav(); pintar(); window.scrollTo(0,0); }
 
 // ---------- pintado ----------
 function pintar(){
+  // La cartera de contado de quien conduce se pide ACA y no en cada camino que
+  // cambia de vendedor. El 01/12/2026 se arreglaron dos (el desplegable y el
+  // cambio de modo) y quedaron afuera los otros dos --la tabla de vendedores
+  // (verVend) y el nav (irA)--, que son justamente por donde se entra: elegir un
+  // vendedor estando ya en modo contado dejaba la pantalla en 0 para todos.
+  // Es idempotente: si ya esta pedida la de esa persona, no hace nada.
+  cargarContado();
   const n=pend().length, p=document.getElementById("pin");
   if(p){ p.textContent=n; p.style.display=n?"inline-block":"none"; }
   pintarBarra();
@@ -1464,6 +1480,11 @@ function pintarBarra(){
     const fuenteSel = enContado() ? contado : clientes;
     const set=new Set(); fuenteSel.forEach(c=>(c[campo]||[]).forEach(x=>x&&set.add(x)));
     if(vista==="vend") fuenteSel.forEach(c=>c.vendedor&&set.add(c.vendedor));
+    // En contado la lista sale del documento publicado, no de la cartera: quien
+    // conduce tiene cargada solo la del vendedor que ya eligio, asi que la cartera
+    // no puede ser lo que le diga a quien puede elegir.
+    if(vista==="vend" && enContado() && vendContado)
+      vendContado.forEach(v=>v.usuario&&set.add(v.usuario));
     // Quien esta usando la app siempre aparece en el selector si tiene pendientes a su
     // nombre. Sin esto, una tarea que cae en SUP COBRANZA -- que no es cobrador de
     // ninguna ruta -- no la podia ver ni la persona a la que le toca hacerla.
@@ -1624,12 +1645,16 @@ function cargarContado(){
   _contDe=q;
   if(_contSusc){ _contSusc(); _contSusc=null; }
   contado=[];
-  if(!q){ pintar(); return; }
+  contadoErr="";
+  if(!q) return;   // lo llama pintar(): repintar aca seria recursion infinita
   // `vendedores` trae a TODOS los que le vendieron, no solo al ultimo: es el
   // mismo campo que mira esDe() y el que usa la regla de Firestore.
   _contSusc=db.collection("contado").where("vendedores","array-contains",q)
-    .onSnapshot(s=>{ contado=s.docs.map(d=>d.data()); pintar(); },
-      e=>{ console.warn("contado:", e.message); _contDe=undefined; });
+    .onSnapshot(s=>{ contado=s.docs.map(d=>d.data()); contadoErr=""; pintar(); },
+      // Un fallo aca dejaba la pantalla en 0 con el motivo escondido en la consola,
+      // que es indistinguible de "este vendedor no tiene cartera". Ahora se ve.
+      e=>{ contadoErr=e.message||"no se pudo traer la cartera de contado";
+           _contDe=undefined; pintar(); });
   desus.push(()=>{ if(_contSusc) _contSusc(); });
 }
 
@@ -2268,6 +2293,17 @@ function pintarKanban(){
     document.getElementById("periodo").innerHTML="";
     document.getElementById("tabla").innerHTML=tablaCob;
     document.getElementById("cols").innerHTML=`<div class="vacio">Seleccioná un ${vista==="vend"?"vendedor":"cobrador"} para ver su cartera.</div>`;
+    return;
+  }
+  // Si la cartera de contado no se pudo traer, la pantalla queda en cero y eso es
+  // indistinguible de un vendedor sin clientes. Se dice.
+  if(enContado() && contadoErr){
+    document.getElementById("kpis").innerHTML=""; document.getElementById("panel").innerHTML="";
+    document.getElementById("periodo").innerHTML=interruptorModo();
+    document.getElementById("tabla").innerHTML="";
+    document.getElementById("cols").innerHTML=
+      '<div class="vacio">No se pudo traer la cartera de contado.<br><small>'
+      +esc(contadoErr)+'</small></div>';
     return;
   }
   const fuente = enContado() ? contado : clientes;
