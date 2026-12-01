@@ -492,7 +492,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-01a";
+const VERSION="2026-12-01b";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -826,12 +826,25 @@ function escuchar(){
   }
   // La cartera de contado. Las reglas filtran igual que en clientes, pero el
   // vendedor necesita su where() propio: sin el, Firestore rechaza la lectura.
-  let qc=db.collection("contado");
-  if(esVend())      qc=qc.where("vendedor","==",sesion.usuario);
-  else if(sesion.rol==="supervisor_zona") qc=qc.where("provincia","==",sesion.zona);
-  if(!esCob()){
+  // El VENDEDOR se suscribe de entrada: son los suyos y son pocos.
+  // Quien conduce NO, y eso cambio el 01/12/2026 al entrar los salones: sin
+  // where() la consulta pedia los 21.655 documentos de una (16 MB al telefono y
+  // 21.655 lecturas de Firestore cada vez que abria la app, contra una cuota
+  // diaria de 50.000). Ahora su cartera se carga por VENDEDOR ELEGIDO, que son
+  // unos 44 de mediana. `contado` solo se usa para buscar un cliente, para el
+  // interruptor y para baseDe(): ningun agregado de supervisor lo necesita
+  // entero.
+  // El SUPERVISOR DE ZONA sigue con su where por provincia: su regla exige
+  // `provincia == zona()`, asi que una consulta por vendedor sin provincia la
+  // rechazan las reglas, y agregarle las dos condiciones pediria un indice
+  // compuesto que hoy no existe. **Queda pendiente**: con los salones adentro,
+  // el de Mendoza se baja unos 13.000 documentos.
+  if(esVend() || sesion.rol==="supervisor_zona"){
+    let qc=db.collection("contado");
+    qc = esVend() ? qc.where("vendedor","==",sesion.usuario)
+                  : qc.where("provincia","==",sesion.zona);
     desus.push(qc.onSnapshot(s=>{contado=s.docs.map(d=>d.data()); pintar();},
-      e=>{ console.warn("contado:", e.message); }));
+        e=>{ console.warn("contado:", e.message); }));
   }
 
   let qa=db.collection("actividades");
@@ -1597,7 +1610,28 @@ function pintarBarra(){
   }
 }
 function elegir(v){ colsAbiertas.clear(); verComo=false;
-  if(vista==="vend") selVend=v; else selCob=v; pintar(); }
+  if(vista==="vend") selVend=v; else selCob=v; cargarContado(); pintar(); }
+
+// La cartera de contado de quien conduce: la del vendedor que tenga elegido.
+// Se vuelve a pedir solo cuando cambia de persona, no en cada repintado.
+let _contSusc=null, _contDe=undefined;
+function cargarContado(){
+  // Solo gerencia y supervision de cobranza: el vendedor y el supervisor de zona
+  // ya quedaron suscriptos al iniciar sesion, con su propio filtro.
+  if(!sesion || !["gerente","supervisor_cobranza"].includes(sesion.rol)) return;
+  const q = vista==="vend" ? selVend : null;
+  if(_contDe===q) return;
+  _contDe=q;
+  if(_contSusc){ _contSusc(); _contSusc=null; }
+  contado=[];
+  if(!q){ pintar(); return; }
+  // `vendedores` trae a TODOS los que le vendieron, no solo al ultimo: es el
+  // mismo campo que mira esDe() y el que usa la regla de Firestore.
+  _contSusc=db.collection("contado").where("vendedores","array-contains",q)
+    .onSnapshot(s=>{ contado=s.docs.map(d=>d.data()); pintar(); },
+      e=>{ console.warn("contado:", e.message); _contDe=undefined; });
+  desus.push(()=>{ if(_contSusc) _contSusc(); });
+}
 
 // Buscar sin redibujar en cada tecla. Con 1.170 clientes, volver a armar el tablero
 // entero letra por letra hace que el campo responda tarde. Se espera a que la persona
@@ -2015,9 +2049,16 @@ const COL_CONT_DE=c=>{
   const f=COL_CONT.find(([,,,lo,hi])=>s>=lo&&s<=hi); return f?f[0]:null;
 };
 function interruptorModo(){
-  const nPlan=clientes.filter(c=>esDe(c,_quienKanban())).length;
-  const nCont=contado.filter(c=>esDe(c,_quienKanban())).length;
-  if(!nCont && !enContado()) return "";       // sin cartera de contado no se ofrece
+  // Sin vendedor elegido se cuenta TODO, igual que baseDe(). Antes se filtraba por
+  // _quienKanban() a secas: con gerencia -- que entra sin vendedor elegido--
+  // esDe(c,"") daba false para todos, nCont quedaba en 0 y **el interruptor no se
+  // dibujaba**, asi que no habia forma de llegar a la pantalla de contado.
+  const q=_quienKanban();
+  const nPlan=q?clientes.filter(c=>esDe(c,q)).length:clientes.length;
+  const nCont=q?contado.filter(c=>esDe(c,q)).length:contado.length;
+  // Quien conduce lo ve siempre: su cartera se carga recien al elegir vendedor,
+  // asi que contar lo que hay cargado diria que no tiene nada.
+  if(!nCont && !enContado() && !conduce()) return "";
   const b=(k,l,n)=>`<button class="mb${modo===k?" on":""}" onclick="irModo('${k}')">`
     +`${l} <span>${n}</span></button>`;
   return `<div class="modos">${b("plan","Plan semanal",nPlan)}`
@@ -2027,6 +2068,7 @@ const _quienKanban=()=>vista==="vend" ? (esVend()?sesion.usuario:selVend)
                                       : (esCob()?sesion.usuario:selCob);
 function irModo(k){
   modo=k; fKpi=null; fEstado=null; colsAbiertas.clear();
+  cargarContado();
   // El tamanio de cliente es la cuota semanal: en contado no existe y dejaria la
   // pantalla vacia sin que se entienda por que.
   if(enContado()) fCuota.clear(); else { fCompras.clear(); fPago.clear(); }
