@@ -263,7 +263,9 @@ a.tel{color:var(--azul);text-decoration:none;font-weight:600}
 .act.venc{border-left:4px solid var(--rojo)}.act.hoy{border-left:4px solid var(--naranja)}
 .act.prox{border-left:4px solid #3498DB}
 .tabla{width:100%;border-collapse:collapse;font-size:.8rem}
-.tabla th{text-align:left;background:var(--azul);color:#fff;padding:7px 9px;font-size:.72rem;white-space:nowrap}
+.tabla th{text-align:left;background:var(--azul);color:#fff;padding:7px 9px;font-size:.72rem;white-space:nowrap;cursor:pointer;user-select:none}
+.tabla th:hover{filter:brightness(1.3)}
+.tabla th .ordfl{margin-left:4px;font-size:.55rem;opacity:.9}
 .tabla td{padding:7px 9px;border-bottom:1px solid #eee}
 .tabla tr{cursor:pointer}
 .vacio{text-align:center;color:#9ca3af;font-size:.85rem;padding:26px 10px}
@@ -492,7 +494,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-01d";
+const VERSION="2026-12-03a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -4044,6 +4046,56 @@ window.addEventListener("popstate", ()=>{
   if(id){ const el=document.getElementById(id); if(el) el.classList.remove("on"); }
 });
 document.querySelectorAll(".capa").forEach(c=>c.onclick=e=>{ if(e.target===c) cerrar(c.id); });
+// ── Ordenar cualquier tabla tocando su encabezado (03/12/2026) ────────────────
+// Va por delegacion en `document` y no tabla por tabla: las tablas se arman como
+// texto en media docena de lugares distintos (departamentos, vendedores,
+// cobradores, uso de la app, cuotas de la ficha, reasignar) y engancharlas una por
+// una deja alguna afuera cada vez que se agrega otra. Ordena el DOM, no los datos:
+// no depende de como se armo cada tabla ni de donde salieron sus filas, asi que
+// llega igual a las cuatro sesiones.
+function _valOrden(td){
+  const t=((td&&td.textContent)||"").replace(/\s+/g," ").trim();
+  if(!t||t==="—"||t==="-") return {n:-Infinity,s:""};
+  const f=/^(\d{2})\/(\d{2})\/(\d{4})/.exec(t);          // fecha DD/MM/AAAA
+  if(f) return {n:+(f[3]+f[2]+f[1]), s:t};
+  // Numero en formato argentino: $1.234.567,89 · 27 · 12,5% · -3
+  const l=t.replace(/[$%\s.]/g,"").replace(",",".");
+  if(/^-?\d+(\.\d+)?$/.test(l)) return {n:parseFloat(l), s:t};
+  return {n:null, s:t.toLowerCase()};
+}
+document.addEventListener("click", ev=>{
+  const th = ev.target && ev.target.closest && ev.target.closest("th");
+  if(!th) return;
+  const tabla = th.closest("table.tabla");
+  if(!tabla) return;
+  const enc = th.parentElement, cols = Array.from(enc.cells), i = cols.indexOf(th);
+  if(i < 0) return;
+  const cuerpo = enc.parentElement;
+  const todas = Array.from(cuerpo.rows), desde = todas.indexOf(enc) + 1;
+  // Las filas que no tienen todas las celdas (un colspan de "todavia nadie...")
+  // no se ordenan: quedan al final, donde estaban.
+  const filas = todas.slice(desde).filter(r=>r.cells.length === cols.length);
+  const resto = todas.slice(desde).filter(r=>r.cells.length !== cols.length);
+  if(filas.length < 2) return;
+  // Primer toque: los numeros de mayor a menor y el texto de la A a la Z, que es
+  // lo que se espera de cada uno. El segundo toque da vuelta el orden.
+  const numerica = filas.slice(0,8).every(r=>_valOrden(r.cells[i]).n !== null);
+  let asc;
+  if(th.dataset.ord === "asc") asc = false;
+  else if(th.dataset.ord === "desc") asc = true;
+  else asc = !numerica;
+  cols.forEach(x=>{ delete x.dataset.ord;
+                    const fl=x.querySelector(".ordfl"); if(fl) fl.remove(); });
+  th.dataset.ord = asc ? "asc" : "desc";
+  th.insertAdjacentHTML("beforeend", '<span class="ordfl">'+(asc?"▲":"▼")+'</span>');
+  filas.sort((a,b)=>{
+    const x=_valOrden(a.cells[i]), y=_valOrden(b.cells[i]);
+    if(x.n!==null && y.n!==null) return x.n===y.n ? 0 : (x.n<y.n ? -1 : 1);
+    return x.s.localeCompare(y.s,"es");
+  });
+  if(!asc) filas.reverse();
+  filas.concat(resto).forEach(r=>cuerpo.appendChild(r));
+});
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
