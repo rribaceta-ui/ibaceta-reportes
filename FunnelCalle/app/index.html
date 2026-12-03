@@ -494,7 +494,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-03a";
+const VERSION="2026-12-03b";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -2479,6 +2479,7 @@ function cabeceraContado(c){
             <span class="de">cargado por ${_firma(m.por,m.rol)} el ${dmy(m.fecha)} &middot; falta pasarlo al ERP</span></div>`
          : `<div class="loc"><a href="mailto:${esc(m.valor)}" style="color:var(--azul)">${esc(m.valor)}</a></div>`)
       : `<div class="loc" style="color:var(--rojo)">Sin correo cargado</div>`}
+    ${c.cumple?`<div class="loc">Cumple el <b>${esc(c.cumple)}</b></div>`:""}
     ${bloqueNegocio(c)}
     <div class="loc">Divisi&oacute;n: ${esc(c.division||"Sin asignar")} &middot;
       Vendedor: <b>${esc(vendedorDe(c)||"-")}</b></div>
@@ -2512,7 +2513,10 @@ function cabeceraContado(c){
        <span class="chip">${plata(x.monto)}</span>
        ${x.pago?`<span style="color:var(--gris);font-size:.72rem">${esc(x.pago)}</span>`:""}
        <div style="flex-basis:100%;color:#555;font-size:.78rem;line-height:1.4">
-         ${(x.items||[]).map(esc).join("<br>")}</div></div>`).join("")
+         ${(x.items||[]).map(esc).join("<br>")}</div>
+       ${x.vend?`<div style="flex-basis:100%;color:var(--gris);font-size:.72rem;margin-top:3px">
+         Vendi&oacute;: <b style="color:${x.vend===_quienKanban()?"var(--azul)":"var(--gris)"}">${esc(x.vend)}</b></div>`:""}
+       </div>`).join("")
      ||'<div class="vacio">Sin detalle de compras.</div>'}`;
 }
 
