@@ -494,7 +494,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-03b";
+const VERSION="2026-12-04a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -2492,7 +2492,7 @@ function cabeceraContado(c){
       <div style="flex:1;min-width:140px;background:#f0f6ff;border:1.5px solid var(--azul);border-radius:10px;padding:10px;text-align:center">
         <div style="font-size:.66rem;font-weight:700;color:#666;text-transform:uppercase">Vendido en el a&ntilde;o</div>
         <div style="font-size:1.35rem;font-weight:800;color:var(--azul)">${plata(c.monto||0)}</div>
-        <div style="font-size:.68rem;color:#888">${c.compras_n||0} compra${c.compras_n===1?"":"s"}</div>
+        <div style="font-size:.68rem;color:#888">${c.compras_n||0} factura${c.compras_n===1?"":"s"}</div>
       </div>
     </div>
     <div class="titulo">Tarea</div>
@@ -2508,10 +2508,11 @@ function cabeceraContado(c){
     ${(c.sectores||[]).length?`<div class="titulo">Sectores que compra</div>
       <div class="loc">${c.sectores.map(esc).join(" &middot; ")}</div>`:""}
     <div class="titulo">Qu&eacute; le vend&iacute;</div>
-    ${(c.compras||[]).map(x=>`<div class="act prox">
-       <b style="flex:1;min-width:110px">${esc(x.fecha)}</b>
+    ${(c.compras||[]).map(x=>`<div class="act ${x.nc?"venc":"prox"}">
+       <b style="flex:1;min-width:110px">${esc(x.fecha)}${x.nc?' <span style="color:var(--rojo);font-weight:700">DEVOLUCI&Oacute;N</span>':""}</b>
        <span class="chip">${plata(x.monto)}</span>
        ${x.pago?`<span style="color:var(--gris);font-size:.72rem">${esc(x.pago)}</span>`:""}
+       ${x.comp?`<div style="flex-basis:100%;color:var(--gris);font-size:.7rem">${esc(x.comp)}</div>`:""}
        <div style="flex-basis:100%;color:#555;font-size:.78rem;line-height:1.4">
          ${(x.items||[]).map(esc).join("<br>")}</div>
        ${x.vend?`<div style="flex-basis:100%;color:var(--gris);font-size:.72rem;margin-top:3px">
