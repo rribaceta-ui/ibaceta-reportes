@@ -494,7 +494,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-04a";
+const VERSION="2026-12-10a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -2349,7 +2349,7 @@ function pintarKanban(){
     // Numeros propios: en contado no hay plan, ni cuota, ni etapa.
     const frios=src.filter(c=>Number(c.semanas)>12).length;
     kpis([["Clientes",src.length],
-          ["Compras del año",src.reduce((s,c)=>s+(c.compras_n||0),0)],
+          ["Facturas del año",src.reduce((s,c)=>s+(c.compras_n||0),0)],
           ["Vendido",plata(src.reduce((s,c)=>s+(c.monto||0),0))],
           ["Sin comprar hace +3 meses",frios],
           ["Sin teléfono",src.filter(c=>!c.telefono).length]]);
@@ -2420,7 +2420,7 @@ function tarjetaContado(c){
         ?" · "+esc(c.negocio):""}</div>
     ${u?`<div class="comp"><b>${esc(u.fecha)}</b> · ${plata(u.monto)}
          ${items.length?"<br>"+items.map(esc).join("<br>"):""}</div>`:""}
-    <div class="de">${c.compras_n||0} compra${c.compras_n===1?"":"s"} ·
+    <div class="de">${c.compras_n||0} factura${c.compras_n===1?"":"s"} ·
         ${plata(c.monto)} en el año</div>
     ${c.telefono?`<div class="te">${tel(c.telefono)}</div>`
                 :`<div class="loc" style="color:var(--rojo)">Sin teléfono cargado</div>`}
