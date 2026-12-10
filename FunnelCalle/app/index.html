@@ -494,7 +494,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-10a";
+const VERSION="2026-12-10b";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -723,6 +723,18 @@ const veMetricas=()=>!!sesion&&(esVend()||["gerente","supervisor_zona"].includes
 // a que punto de venta pertenece un vendedor. Restriccion explicita, no efecto
 // lateral de una condicion (ver REGLA DE PARIDAD DE ROLES en CLAUDE.md).
 const puedeAsignar=()=>sesion&&["gerente","supervisor_zona"].includes(sesion.rol);
+// Objetivo de clientes activos (10/12/2026, Direccion). Mismos roles que Metricas y
+// por la misma razon: es una medida de VENTA. Supervision de cobranza y el cobrador
+// quedan afuera a proposito -- restriccion explicita, no efecto lateral.
+// FIJARLO es de gerencia y del supervisor de la zona: el vendedor no se pone su
+// propio objetivo, se lo define su lider. Pero lo VE, porque la reunion semanal es
+// con el.
+const veObjetivos=()=>!!sesion&&(esVend()||["gerente","supervisor_zona"].includes(sesion.rol));
+const fijaObjetivos=()=>!!sesion&&["gerente","supervisor_zona"].includes(sesion.rol);
+// La zona se escribe igual que `provincia` en clientes -- Title Case-- porque el token
+// del supervisor la trae asi. Un "MENDOZA" devolveria cero documentos sin dar error.
+const DIV_A_ZONA={"Calle Mendoza":"Mendoza","Calle San Juan":"San Juan",
+                  "Calle San Luis":"San Luis"};
 const esGerente=()=>sesion&&sesion.rol==="gerente";
 
 // ---------- acceso ----------
@@ -874,6 +886,17 @@ function escuchar(){
   db.collection("config").doc("vendedores_activos").get()
     .then(d=>{ if(d.exists){ vendActivos=new Set(d.data().usuarios||[]);
                              vendPorDiv=d.data().por_division||{}; pintar(); } })
+    .catch(()=>{});
+
+  // Objetivo de clientes activos de cada vendedor (10/12/2026).
+  cargarObjetivos();
+  // La antiguedad de cada vendedor. Se pide aca y no solo al entrar a la pestaña
+  // Vendedores (que es donde se pedia): el Panel Supervisor la necesita para saber a
+  // quien le corresponde la referencia de 100 clientes, y a esa pestaña no entra
+  // nadie antes de la reunion.
+  db.collection("config").doc("vendedores_actividad").get()
+    .then(d=>{ if(d.exists){ avActividad=d.data().v||{};
+                             avCorte=d.data().corte_dias||45; pintar(); } })
     .catch(()=>{});
 
   // Las confirmaciones van en documento aparte: son una por cliente y el documento
@@ -1215,6 +1238,51 @@ let avActividad={}, avCorte=45;
 // config/metricas_calle. El vendedor no las puede calcular: las reglas solo lo dejan
 // leer SUS clientes. Su propio numero sí se calcula aca, con los datos que ya tiene.
 let metricasRed=null;
+
+// Objetivo de clientes activos: un documento por vendedor con un mapa mes -> numero.
+// Se guarda por mes porque la regla de Direccion es que cada lider fije un objetivo
+// REALIZABLE mes a mes: hoy ningun vendedor llega a los 100 de referencia, asi que un
+// objetivo unico y fijo seria rojo para todos y no mediria el avance.
+let objetivos={};
+const mesClave=(d)=>{ d=d||new Date();
+  return d.getFullYear()+String(d.getMonth()+1).padStart(2,"0"); };
+const mesAnterior=()=>{ const d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
+  return mesClave(d); };
+const MESES_ES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto",
+                "septiembre","octubre","noviembre","diciembre"];
+const mesNombre=()=>MESES_ES[new Date().getMonth()]+" "+new Date().getFullYear();
+
+// La consulta se arma segun el rol: las reglas rechazan una lectura mas amplia que el
+// permiso, asi que pedir la coleccion entera siendo supervisor devuelve un error, no
+// una lista recortada.
+function cargarObjetivos(){
+  if(!veObjetivos()) return;
+  let q=db.collection("objetivos_clientes");
+  if(esVend())                          q=q.where("usuario","==",sesion.usuario);
+  else if(sesion.rol==="supervisor_zona") q=q.where("zona","==",sesion.zona);
+  q.get().then(sn=>{ const o={};
+      sn.forEach(d=>{ const x=d.data()||{}; if(x.usuario) o[x.usuario]=x; });
+      objetivos=o; pintar(); })
+   .catch(e=>console.warn("objetivos:",e.message));
+}
+
+function fijarObjetivo(usuario, div, valor){
+  const z=DIV_A_ZONA[div]||"";
+  if(!z){ alert("No se puede fijar el objetivo de "+usuario+
+                ": no se reconoce su division ("+(div||"sin division")+")."); return; }
+  const n=parseInt(valor,10);
+  if(valor!=="" && (isNaN(n)||n<0||n>500)){ alert("Poné un número entre 0 y 500."); return; }
+  const k=mesClave(), prev=objetivos[usuario]||{usuario, zona:z, m:{}};
+  const m={...(prev.m||{})};
+  if(valor==="") delete m[k]; else m[k]=n;
+  const doc={usuario, zona:z, m, por:sesion.usuario, fecha:hoyISO()};
+  objetivos[usuario]=doc;
+  db.collection("objetivos_clientes").doc(usuario).set(doc,{merge:true})
+    .then(()=>pintar())
+    .catch(e=>{ alert("No se pudo guardar el objetivo: "+e.message); cargarObjetivos(); });
+}
+const objDe=(u,k)=>{ const o=objetivos[u]; if(!o||!o.m) return null;
+  const v=o.m[k||mesClave()]; return (v===undefined||v===null)?null:v; };
 
 function avEscuchar(){
   if(!avSusc){
@@ -1766,7 +1834,7 @@ function pintarSupervisor(){
     const v = asignaciones[String(c.codigo)] || c.vendedor_asig
               || (c.division ? vendedorDe(c) : "");
     if(!v) return;
-    const r=porV[v]||(porV[v]={v,div:c.division||"",act:0,ops:0,cie:0,fin:0,sin:0,cuotas:[],
+    const r=porV[v]||(porV[v]={v,div:c.division||"",act:0,net:0,ops:0,cie:0,fin:0,sin:0,cuotas:[],
                                pIni:0,pFin:0,pBaja:0,pRefin:0,pReact:0,pNue:0,pNoRep:0});
     if(!r.div && c.division) r.div=c.division;
     // El periodo elegido arriba, pero de ESTE vendedor. Es lo que le deja al supervisor
@@ -1775,7 +1843,14 @@ function pintarSupervisor(){
     r.pIni+=kp.conIni; r.pFin+=kp.conFin; r.pBaja+=kp.bajas; r.pRefin+=kp.refin;
     r.pReact+=kp.react; r.pNue+=kp.nuevos; r.pNoRep+=kp.noRepuso;
     if(c.estado==="activo"){
-      r.act++; const oa=opsActivas(c); r.ops+=oa.length;
+      r.act++;
+      // Activos NETOS: sin los tres descartes (Direccion, 10/12/2026). Un incobrable,
+      // un fallecido o un negocio que cerro no son cartera que el vendedor pueda
+      // sostener, asi que no entran al objetivo. `filtrar()` no los saca -- un
+      // etiquetado con plan activo se sigue viendo porque alguien le esta cobrando--,
+      // por eso se descuentan aca y no antes.
+      if(!DESCARTE.includes(tagDe(c.codigo))) r.net++;
+      const oa=opsActivas(c); r.ops+=oa.length;
       oa.forEach(o=>{ if(o.cuota_semanal>0) r.cuotas.push(o.cuota_semanal); });
       if(oa.some(o=>o.etapa==="cierre_inminente")) r.cie++;
       if(!conAct.has(String(c.codigo))) r.sin++;
@@ -1842,7 +1917,7 @@ function pintarSupervisor(){
       </table></div>
       ${huerf.length>200?`<div class="vacio">Mostrando los 200 más recientes de ${huerf.length}. Usá los filtros de arriba.</div>`:""}
     </div>` : "";
-  document.getElementById("tabla").innerHTML = `<div class="panel">
+  document.getElementById("tabla").innerHTML = objetivosHtml(filas) + `<div class="panel">
     <h3>Vendedores (${filas.length})</h3>
     <div style="font-size:.76rem;color:var(--gris);margin:-4px 0 8px">Solo los vendedores
       con cartera activa. <b>Última conexión</b> es cuándo abrió la app por última vez:
@@ -1884,6 +1959,123 @@ function pintarSupervisor(){
           conduce()?` <button class="b auto" style="padding:2px 7px;font-size:.68rem"
             onclick="abrirZona('${esc(r.v)}')">Editar</button>`:""}</td></tr>`).join("")}
     </table></div></div>` + huerfHtml + panelUso(lista) + deptoHtml + plantillasHtml();
+}
+
+// El objetivo que le fijo su lider, en SU pantalla. El vendedor no lo puede cambiar
+// --lo define quien lo conduce-- pero lo tiene que ver: la reunion semanal es con el,
+// y un objetivo que solo ve el supervisor no cambia lo que hace el vendedor el lunes.
+// Los activos netos se cuentan ACA y no se leen del documento: el navegador ya tiene
+// su cartera y asi el numero es el de hoy, no el de la ultima corrida de la noche.
+function objetivoPropio(quien){
+  if(!quien||!veObjetivos()) return "";
+  const obj=objDe(quien);
+  const net=clientes.filter(c=>esDe(c,quien)&&c.estado==="activo"
+                               &&!DESCARTE.includes(tagDe(c.codigo))).length;
+  const mio=esVend();
+  if(obj===null) return `<div class="met-aviso">Todavía no ${mio?"te fijaron":"le fijaron a "
+    +esc(quien)} el objetivo de clientes activos de ${mesNombre()}. Lo carga ${
+    mio?"tu líder":"gerencia o el supervisor de la zona"} desde el Panel Supervisor.</div>`;
+  const pct=obj?Math.round(net*100/obj):null, falta=obj-net;
+  const col = pct>=100 ? "var(--verde)" : pct>=85 ? "var(--naranja)" : "var(--rojo)";
+  // Borde de 4px y no el de 1px de la clase: con un pixel el color no se ve en un telefono.
+  return `<div class="met-aviso" style="border-left:4px solid ${col}">
+    <b>Objetivo de clientes activos de ${mesNombre()}: ${obj}.</b>
+    ${mio?"Tenés":"Tiene"} <b style="color:${col}">${net}</b> — ${
+      falta>0?`${mio?"te faltan":"le faltan"} <b>${falta}</b>`
+             :(falta<0?`<b>${-falta}</b> por encima`:"justo")} (${pct}%).
+    <div style="font-size:.72rem;color:var(--gris);margin-top:3px">No cuentan los
+      etiquetados como incobrable, fallecido o sin local.</div></div>`;
+}
+
+// ---- Objetivo de clientes activos (10/12/2026, Direccion) ----------------------
+// La regla del negocio: el vendedor con mas de 12 meses tiene que SOSTENER 100 clientes
+// activos sin etiquetar. Hoy nadie llega -- el mejor de la unidad esta en 78 -- asi que
+// un objetivo unico y fijo pintaria todo de rojo y no mediria nada. Por eso cada lider
+// fija un objetivo REALIZABLE mes a mes y se revisa semanalmente con el vendedor: lo
+// que importa es si se mueve en la direccion correcta, no la distancia a los 100.
+//
+// Se mide CLIENTES ACTIVOS NETOS: activos de hoy menos incobrables, fallecidos y
+// negocios cerrados (`sin_local`). Es el mismo DESCARTE que usan las Metricas y el
+// kanban -- una sola definicion, para que no haya dos "clientes activos" conviviendo
+// en la misma pantalla.
+function objetivosHtml(filas){
+  if(!veObjetivos()||esVend()) return "";
+  const k=mesClave(), kp=mesAnterior(), edita=fijaObjetivos();
+  // Solo los vendedores de Calle: el objetivo de clientes activos es de la venta
+  // semanal. Una fila sin zona reconocida no se puede guardar (la regla compara
+  // contra la zona), asi que se avisa en vez de ofrecer un casillero que falla.
+  const vs=filas.filter(r=>DIV_A_ZONA[r.div]);
+  if(!vs.length) return "";
+  // tNet es la sumatoria de la unidad -- lo que pidio Direccion-- y tNetObj es la de
+  // los que YA tienen objetivo. El cumplimiento se calcula con el segundo: dividir los
+  // activos de todos por el objetivo de unos pocos daba 401% y "cumplido", que es
+  // exactamente el tipo de numero que no cierra con lo que se ve al lado.
+  let tNet=0, tNetObj=0, tObj=0, nConObj=0;
+  const cuerpo=vs.map(r=>{
+    const a=avActividad[r.v]||{}, m=(a.meses===undefined?null:a.meses);
+    const veterano = m!==null && m>=12;
+    const obj=objDe(r.v,k), prev=objDe(r.v,kp);
+    tNet+=r.net; if(obj!==null){ tObj+=obj; tNetObj+=r.net; nConObj++; }
+    const pct = obj ? Math.round(r.net*100/obj) : null;
+    const col = pct===null ? "var(--gris)"
+              : pct>=100 ? "var(--verde)" : pct>=85 ? "var(--naranja)" : "var(--rojo)";
+    const falta = obj===null ? null : obj-r.net;
+    return `<tr>
+      <td style="color:var(--azul);font-weight:700;cursor:pointer"
+          onclick="verVend('${esc(r.v)}')">${esc(r.v)}</td>
+      <td style="white-space:nowrap"${a.piso?' title="Su primera operación es del arranque del archivo (28/09/2020). Puede llevar más tiempo: Vendedor.xlsx no guarda la fecha de ingreso."':""}>${
+          m===null?'<span style="color:var(--gris)">—</span>'
+          : (m>=12 ? Math.floor(m/12)+(m>=24?" años":" año")+(m%12&&!a.piso?" y "+(m%12)+" m":"")
+                   : m+" meses") + (a.piso?" o más":"")}</td>
+      <td style="font-weight:700">${r.net}${r.act!==r.net
+          ? `<span style="color:var(--gris);font-weight:400;font-size:.72rem"> (${r.act} con etiquetados)</span>`:""}</td>
+      <td>${edita
+          ? `<input type="number" min="0" max="500" value="${obj===null?"":obj}"
+                    style="width:72px;padding:4px;border-radius:5px;border:1.5px solid ${
+                      obj===null?"#ccd2d9":"#27ae60"};text-align:center;font-weight:700"
+                    onchange="fijarObjetivo('${esc(r.v)}','${esc(r.div)}',this.value)">`
+          : (obj===null?'<span style="color:var(--gris)">sin fijar</span>':`<b>${obj}</b>`)}
+          ${prev!==null?`<div style="font-size:.68rem;color:var(--gris)">mes pasado: ${prev}</div>`:""}</td>
+      <td style="color:${col};font-weight:700">${pct===null?"—":pct+"%"}</td>
+      <td style="font-weight:700;color:${falta>0?"var(--rojo)":"var(--verde)"}">${
+          falta===null?"—":(falta>0?"faltan "+falta:(falta<0?"+"+(-falta):"cumplido"))}</td>
+      <td style="color:var(--gris)">${veterano?"100":"—"}</td></tr>`;
+  }).join("");
+  const pctT = tObj ? Math.round(tNetObj*100/tObj) : null;
+  const colT = pctT===null ? "var(--gris)"
+             : pctT>=100 ? "var(--verde)" : pctT>=85 ? "var(--naranja)" : "var(--rojo)";
+  const sinFijar=vs.length-nConObj;
+  return `<div class="panel"><h3>Objetivo de clientes activos — ${mesNombre()}</h3>
+    <div style="font-size:.78rem;color:var(--gris);margin:-4px 0 8px">
+      <b>Activos netos</b> son los clientes con plan de hoy, sin los etiquetados como
+      incobrable, fallecido o sin local: un negocio cerrado no es cartera que se pueda
+      sostener.<br>
+      La <b>referencia</b> es la regla de Dirección: 100 clientes activos para el
+      vendedor con más de 12 meses. El <b>objetivo del mes</b> lo fija su líder y
+      tiene que ser alcanzable${edita?" — se escribe acá mismo y se guarda solo"
+      :" — lo cargan gerencia y el supervisor de la zona"}.
+      ${sinFijar?`<br><b style="color:var(--naranja)">${sinFijar} de ${vs.length} todavía
+        no tienen objetivo de este mes.</b>`:""}
+    </div>
+    <div style="overflow-x:auto"><table class="tabla">
+      <tr><th>Vendedor</th><th>Antigüedad</th>
+          <th title="Clientes con plan activo, sin los etiquetados">Activos netos</th>
+          <th>Objetivo del mes</th><th>Cumpl.</th><th>Diferencia</th>
+          <th title="La regla: 100 para el que lleva más de 12 meses">Referencia</th></tr>
+      ${cuerpo}
+      <tr style="background:#f4f7fa;font-weight:700;border-top:2px solid var(--azul)">
+        <td>TOTAL de la unidad (${vs.length})</td><td>—</td>
+        <td style="font-weight:700">${tNet}${nConObj<vs.length&&nConObj?`<div
+            style="font-size:.68rem;color:var(--gris);font-weight:400">${tNetObj} de los
+            ${nConObj} con objetivo</div>`:""}</td>
+        <td>${tObj}${nConObj<vs.length?`<div style="font-size:.68rem;color:var(--gris);font-weight:400">
+            suma de los ${nConObj} de ${vs.length}</div>`:""}</td>
+        <td style="color:${colT}">${pctT===null?"—":pctT+"%"}</td>
+        <td style="color:${tObj-tNetObj>0?"var(--rojo)":"var(--verde)"}">${
+            !tObj?"—":(tObj-tNetObj>0?"faltan "+(tObj-tNetObj):"cumplido")}</td>
+        <td style="color:var(--gris);font-weight:400">${
+            vs.filter(r=>{const m=(avActividad[r.v]||{}).meses; return m!==null&&m>=12;}).length*100}</td></tr>
+    </table></div></div>`;
 }
 
 // Los textos de WhatsApp los edita quien conduce. Es una restriccion decidida a
@@ -2940,6 +3132,7 @@ function pintarMetricas(){
       vendedores</b>: baja sola con el tamaño de la cartera, porque el que tiene más
       historia arrastra clientes de hace años que ya no compran. Sirve para mirar
       cómo te va moviendo a vos, no para ver quién lo tiene más alto.</div>`:""}
+    ${objetivoPropio(quien)}
     <div class="met-titulo">Cuánto vendés</div>
     <div class="met-grid">
       ${_tarjetaMet("Clientes nuevos", m.nuevos, "", R.nuevos, Z.nuevos, zona,
