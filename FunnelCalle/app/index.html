@@ -267,6 +267,14 @@ a.tel{color:var(--azul);text-decoration:none;font-weight:600}
 .panel{margin:12px 14px;background:#fff;border:1px solid var(--borde);border-radius:10px;padding:13px}
 .panel h3{margin:0 0 9px;font-size:.92rem}
 .titulo{font-weight:700;font-size:.8rem;margin:11px 0 6px;color:#374151}
+/* Encabezado que pliega su bloque. Lleva padding grande a proposito: se toca desde el
+   telefono o la tablet, y un titulo de 0,8rem sin area propia es imposible de acertar. */
+.pend-h{cursor:pointer;user-select:none;display:flex;align-items:center;gap:7px;
+  padding:9px 10px;margin:11px 0 6px;background:#f4f7fa;border:1px solid var(--borde);
+  border-radius:8px}
+.pend-h:active{background:#e8eef5}
+.pend-h .fl{font-size:.7rem;color:var(--gris);width:11px}
+.pend-h .nota{font-weight:400;color:var(--gris);font-size:.73rem;margin-left:auto}
 .act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--borde);border-radius:7px;padding:8px 10px;margin-bottom:6px;font-size:.81rem}
 .act.venc{border-left:4px solid var(--rojo)}.act.hoy{border-left:4px solid var(--naranja)}
 .act.prox{border-left:4px solid #3498DB}
@@ -502,7 +510,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-11a";
+const VERSION="2026-12-11b";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -2811,7 +2819,26 @@ function cerrarActividadesVencidas(){
 // mostraba 15 nombres sueltos de 63, sin orden, y empujaba el tablero media pantalla
 // para abajo. El numero por vendedor sigue en la columna "Sin agendar" de la tabla de
 // la Vista Supervisor, que es donde sirve: para ver quien no esta agendando.
+// ── Pendientes: plegar los bloques (Direccion, 11/12/2026) ───────────────────
+// El vendedor trabaja desde el telefono y la tablet. Medido el 11/12/2026: de las 235
+// pendientes de toda la app, 187 son de UNA persona -- la mediana del resto es 2-- y de
+// esas 187, 175 estan agendadas PARA MAS ADELANTE y 12 son para hoy o estan vencidas.
+// O sea que el problema no es tener muchas tareas: es que la agenda futura tapa el
+// trabajo del dia. Por eso "Proximas" arranca PLEGADO cuando pasa de PEND_PLEGA, y
+// Vencidas y Hoy quedan siempre abiertas: son lo unico accionable.
+// El tope por bloque es el mismo recurso que las columnas del kanban (`vermas`), para
+// no inventar un gesto nuevo: 175 filas en un telefono se repintan en cada toque.
+const TOPE_PEND=25, PEND_PLEGA=10;
+let pendEstado={}, pendTodo=new Set(), pendQuien=null;
+const pendAbierto=(k,n)=>(k in pendEstado) ? pendEstado[k] : (k!=="prox" || n<=PEND_PLEGA);
+function plegarPend(k,n){ pendEstado[k]=!pendAbierto(k,n);
+  if(!pendEstado[k]) pendTodo.delete(k);
+  pintarPanelActividades(pendQuien); }
+function verTodasPend(k){ if(pendTodo.has(k)) pendTodo.delete(k); else pendTodo.add(k);
+  pintarPanelActividades(pendQuien); }
+
 function pintarPanelActividades(quien){
+  pendQuien=quien;
   // Las actividades SIEMPRE quedan a cargo de un vendedor: es el que visita al cliente.
   // Por eso el cobrador no "recibe" actividades, las ORIGINA -- avisa que un cliente de
   // su ruta necesita algo. En su vista lo que sirve es ver lo que mando y si el vendedor
@@ -2853,8 +2880,21 @@ function pintarPanelActividades(quien){
         : ((a.asignado_a===sesion.usuario||comoEl)
              ? `<button class="b auto full" onclick="abrirCierre('${a.id}',${comoEl})">Hecha</button>`:"")}
     <button class="b auto" onclick="abrirFicha('${esc(a.cliente_cod)}')">Ficha</button></div>`;
-  const bloque=(t,arr)=>arr.length?`<div class="titulo">${t} (${arr.length})</div>`+
-    arr.sort((a,b)=>(a.fecha||"").localeCompare(b.fecha||"")).map(fila).join(""):"";
+  const bloque=(t,arr,k)=>{
+    if(!arr.length) return "";
+    const n=arr.length, abierto=pendAbierto(k,n), todo=pendTodo.has(k);
+    const orden=arr.slice().sort((a,b)=>(a.fecha||"").localeCompare(b.fecha||""));
+    const vis=!abierto ? [] : (todo ? orden : orden.slice(0,TOPE_PEND));
+    return `<div class="pend-h" onclick="plegarPend('${k}',${n})">
+        <span class="fl">${abierto?"&#9660;":"&#9654;"}</span>
+        <span>${t} (${n})</span>
+        <span class="nota">${abierto?"ocultar":"tocá para verlas"}</span></div>`
+      + vis.map(fila).join("")
+      + (abierto && n>TOPE_PEND
+          ? `<button class="vermas" onclick="verTodasPend('${k}')">${todo
+              ? `Mostrar solo las primeras ${TOPE_PEND}`
+              : `Ver las ${n} &middot; faltan ${n-TOPE_PEND}`}</button>` : "");
+  };
   document.getElementById("panel").innerHTML=`<div class="panel">
     ${comoEl?`<div class="vercomo">Estás viendo la app <b>como ${esc(quien)}</b>, igual que
         la ve él en su teléfono. Lo que cierres acá <b>es real</b>: le desaparece de la
@@ -2864,8 +2904,12 @@ function pintarPanelActividades(quien){
         comoEl?"Salir":"Ver como "+esc(quien)}</button>`:""}</h3>
     ${P.length?`<div class="sin-ayuda">Lo que ${enPrimera?"tenés":"tiene"} que hacer, con fecha.
         Se van cuando ${enPrimera?"las cerrás":"las cierra"}, y solas a los
-        ${DIAS_VENCE_ACT} días de vencidas.</div>`:""}
-    ${bloque("Vencidas",venc)}${bloque("Hoy",hoyl)}${bloque("Próximas",fut)}
+        ${DIAS_VENCE_ACT} días de vencidas.${fut.length>PEND_PLEGA
+          ? ` <b>${venc.length+hoyl.length} ${venc.length+hoyl.length===1
+              ?"es para hoy o está vencida":"son para hoy o están vencidas"}</b>; las otras
+             ${fut.length} están agendadas para más adelante y ${enPrimera?"las tenés":"las tiene"}
+             plegadas abajo.`:""}</div>`:""}
+    ${bloque("Vencidas",venc,"venc")}${bloque("Hoy",hoyl,"hoy")}${bloque("Próximas",fut,"prox")}
     ${P.length?"":`<div class="vacio">${enPrimera?"No tenés":"No tiene"} nada pendiente.</div>`}
     ${mandados.length?`<div class="titulo">${quien===sesion.usuario?"Avisos que mandé a los vendedores"
         :"Avisos que mandó "+esc(quien)} (${mandados.length})</div>
