@@ -154,6 +154,12 @@ nav .pin{display:inline-block;min-width:17px;padding:0 5px;margin-left:4px;backg
 .obj-b .bar i{display:block;height:100%;background:var(--c);border-radius:999px}
 .obj-b .falta{font-size:.9rem;font-weight:700;color:#1f2937}
 .obj-b .p{font-size:.73rem;color:var(--gris);margin-top:4px;line-height:1.4}
+/* El mismo bloque dentro de un panel (Panel Supervisor): pierde el margen propio y
+   la referencia va a la derecha del numero grande. Es a proposito que sea el MISMO
+   formato que ve el vendedor: lider y vendedor miran el mismo numero en la reunion
+   semanal, y dos formatos distintos para lo mismo invitan a creer que son dos cosas. */
+.obj-b.en-panel{margin:0 0 11px}
+.obj-b .ref{font-size:.72rem;color:var(--gris);font-weight:700;align-self:center}
 .kfiltro{margin:2px 14px 0;font-size:.76rem;background:#eaf2fb;border-left:3px solid var(--azul);
          border-radius:6px;padding:6px 9px;color:#23507d}
 
@@ -526,7 +532,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-11c";
+const VERSION="2026-12-11d";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -2094,20 +2100,55 @@ function objetivosHtml(filas){
       <td style="color:var(--gris)">${veterano?"100":"—"}</td></tr>`;
   }).join("");
   const pctT = tObj ? Math.round(tNetObj*100/tObj) : null;
-  const colT = pctT===null ? "var(--gris)"
-             : pctT>=100 ? "var(--verde)" : pctT>=85 ? "var(--naranja)" : "var(--rojo)";
+  // Los tres niveles son los mismos de cada fila y los de la pantalla del vendedor:
+  // un lider no puede ver verde donde el vendedor ve naranja para el mismo numero.
+  const nivT = pctT===null ? "--gris"
+             : pctT>=100 ? "--verde" : pctT>=85 ? "--naranja" : "--rojo";
+  const colT = `var(${nivT})`;
   const sinFijar=vs.length-nConObj;
+  const ref=vs.filter(r=>{const m=(avActividad[r.v]||{}).meses; return m!==null&&m>=12;}).length*100;
+  // El mismo bloque destacado que ve el vendedor, pero de la unidad (Direccion,
+  // 11/12/2026). Va en el encabezado del panel y no solo al pie de la tabla: es el
+  // numero con el que el lider mide su mes, y al pie habia que bajar toda la tabla para
+  // encontrarlo. La fila TOTAL se queda igual -- ahi los totales estan alineados con
+  // cada columna, que es para lo que sirve un pie de tabla.
+  const faltaT=tObj-tNetObj;
+  const hero = !tObj
+    ? `<div class="obj-b en-panel">
+        <div class="lab">Total de la unidad &middot; ${vs.length} vendedores</div>
+        <div class="top"><span class="n">${tNet}</span>
+          <span class="ref">referencia ${ref}</span></div>
+        <div class="falta" style="margin-top:7px">Todavía no hay ningún objetivo cargado
+          para ${mesNombre()}.</div>
+        <div class="p">Son los clientes activos netos de hoy. El cumplimiento aparece
+          cuando se carguen los objetivos del mes.</div></div>`
+    : `<div class="obj-b en-panel" style="--c:var(${nivT});--bg:${
+        pctT>=100?"#e9f7f4":pctT>=85?"#fdf1e7":"#fbeceb"}">
+        <div class="lab">Total de la unidad &middot; ${vs.length} vendedores</div>
+        <div class="top"><span class="n">${tNetObj}</span><span class="de">de ${tObj}</span>
+          <span class="pct">${pctT}%</span></div>
+        <div class="bar"><i style="width:${Math.min(100,pctT)}%"></i></div>
+        <div class="falta">${
+          faltaT>0 ? `Faltan ${faltaT} ${faltaT===1?"cliente":"clientes"} para llegar al
+                      objetivo del mes.`
+        : faltaT<0 ? `La unidad está ${-faltaT} por encima del objetivo.`
+        :            `La unidad llegó justo al objetivo.`}</div>
+        <div class="p">${nConObj<vs.length
+          ? `La unidad tiene <b>${tNet}</b> activos netos entre ${vs.length} vendedores,
+             pero el cumplimiento se mide sobre los <b>${nConObj}</b> que ya tienen
+             objetivo cargado: ${sinFijar===1?"falta 1":"faltan "+sinFijar}.`
+          : `Son los <b>${tNet}</b> activos netos de los ${vs.length} vendedores.`}
+          Referencia de Dirección: <b>${ref}</b> (100 por cada vendedor con más de 12
+          meses).</div></div>`;
   return `<div class="panel"><h3>Objetivo de clientes activos — ${mesNombre()}</h3>
+    ${hero}
     <div style="font-size:.78rem;color:var(--gris);margin:-4px 0 8px">
       <b>Activos netos</b> son los clientes con plan de hoy, sin los etiquetados como
       incobrable, fallecido o sin local: un negocio cerrado no es cartera que se pueda
-      sostener.<br>
-      La <b>referencia</b> es la regla de Dirección: 100 clientes activos para el
-      vendedor con más de 12 meses. El <b>objetivo del mes</b> lo fija su líder y
-      tiene que ser alcanzable${edita?" — se escribe acá mismo y se guarda solo"
-      :" — lo cargan gerencia y el supervisor de la zona"}.
-      ${sinFijar?`<br><b style="color:var(--naranja)">${sinFijar} de ${vs.length} todavía
-        no tienen objetivo de este mes.</b>`:""}
+      sostener. El <b>objetivo del mes</b> lo fija su líder y tiene que ser
+      alcanzable${edita?" — se escribe acá mismo y se guarda solo"
+      :" — lo cargan gerencia y el supervisor de la zona"}; el vendedor lo ve en su
+      pantalla y en Métricas.
     </div>
     <div style="overflow-x:auto"><table class="tabla">
       <tr><th>Vendedor</th><th>Antigüedad</th>
@@ -2125,8 +2166,7 @@ function objetivosHtml(filas){
         <td style="color:${colT}">${pctT===null?"—":pctT+"%"}</td>
         <td style="color:${tObj-tNetObj>0?"var(--rojo)":"var(--verde)"}">${
             !tObj?"—":(tObj-tNetObj>0?"faltan "+(tObj-tNetObj):"cumplido")}</td>
-        <td style="color:var(--gris);font-weight:400">${
-            vs.filter(r=>{const m=(avActividad[r.v]||{}).meses; return m!==null&&m>=12;}).length*100}</td></tr>
+        <td style="color:var(--gris);font-weight:400">${ref}</td></tr>
     </table></div></div>`;
 }
 
