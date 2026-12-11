@@ -130,6 +130,14 @@ nav .pin{display:inline-block;min-width:17px;padding:0 5px;margin-left:4px;backg
 .kpi.f{cursor:pointer;transition:box-shadow .12s}
 .kpi.f:hover{box-shadow:0 2px 10px rgba(0,0,0,.13)}
 .kpi.on{outline:2.5px solid var(--azul);outline-offset:-1px;background:#f4f9ff}
+/* El objetivo del mes. Va ARRIBA de las tarjetas y con su propio formato: no es un
+   numero mas de la fila -- los de la fila cambian al filtrar y este NO, porque se mide
+   sobre la cartera entera. Si fuera una tarjeta mas, poner un filtro lo movería y el
+   objetivo del mes dejaria de ser el objetivo del mes. */
+.obj-b{margin:12px 14px 0;font-size:.82rem;background:#fff;border:1px solid var(--borde);
+  border-left:4px solid var(--gris);border-radius:9px;padding:9px 12px;line-height:1.45}
+.obj-b .n{font-size:1.25rem;font-weight:800}
+.obj-b .p{font-size:.72rem;color:var(--gris);margin-top:3px}
 .kfiltro{margin:2px 14px 0;font-size:.76rem;background:#eaf2fb;border-left:3px solid var(--azul);
          border-radius:6px;padding:6px 9px;color:#23507d}
 
@@ -494,7 +502,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-10b";
+const VERSION="2026-12-11a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -1967,24 +1975,34 @@ function pintarSupervisor(){
 // Los activos netos se cuentan ACA y no se leen del documento: el navegador ya tiene
 // su cartera y asi el numero es el de hoy, no el de la ultima corrida de la noche.
 function objetivoPropio(quien){
+  // Sin guard de contado: el objetivo es del plan semanal, y en el kanban no se llama
+  // en ese modo. Pero Metricas SI se mira estando en contado -- es un modo global-- y
+  // ahi el objetivo tiene que seguir viendose.
   if(!quien||!veObjetivos()) return "";
-  const obj=objDe(quien);
-  const net=clientes.filter(c=>esDe(c,quien)&&c.estado==="activo"
-                               &&!DESCARTE.includes(tagDe(c.codigo))).length;
+  // La cartera ENTERA de esa persona, sin los filtros de la barra ni el de las tarjetas.
+  // Es a proposito: el objetivo del mes no puede moverse porque alguien tilde un tipo de
+  // negocio. Por eso tampoco es una tarjeta mas de la fila de arriba, que si se filtra.
+  const suya=clientes.filter(c=>esDe(c,quien)&&c.estado==="activo");
+  const net=suya.filter(c=>!DESCARTE.includes(tagDe(c.codigo))).length;
+  const fuera=suya.length-net;
   const mio=esVend();
-  if(obj===null) return `<div class="met-aviso">Todavía no ${mio?"te fijaron":"le fijaron a "
-    +esc(quien)} el objetivo de clientes activos de ${mesNombre()}. Lo carga ${
-    mio?"tu líder":"gerencia o el supervisor de la zona"} desde el Panel Supervisor.</div>`;
+  const nota=`<div class="p">Son los clientes con plan activo${
+    fuera===1?", sin <b>1</b> etiquetado como incobrable, fallecido o sin local"
+    :fuera?`, sin los <b>${fuera}</b> etiquetados como incobrable, fallecido o sin local`
+    :" y sin etiquetar"}. No lo mueven los filtros de arriba.</div>`;
+  const obj=objDe(quien);
+  if(obj===null) return `<div class="obj-b">Todavía no ${mio?"te fijaron":"le fijaron a "
+    +esc(quien)} el <b>objetivo de clientes activos de ${mesNombre()}</b>. Lo carga ${
+    mio?"tu líder":"gerencia o el supervisor de la zona"} desde el Panel Supervisor.
+    ${mio?"Tenés":"Tiene"} <b>${net}</b>.${nota}</div>`;
   const pct=obj?Math.round(net*100/obj):null, falta=obj-net;
   const col = pct>=100 ? "var(--verde)" : pct>=85 ? "var(--naranja)" : "var(--rojo)";
-  // Borde de 4px y no el de 1px de la clase: con un pixel el color no se ve en un telefono.
-  return `<div class="met-aviso" style="border-left:4px solid ${col}">
-    <b>Objetivo de clientes activos de ${mesNombre()}: ${obj}.</b>
-    ${mio?"Tenés":"Tiene"} <b style="color:${col}">${net}</b> — ${
-      falta>0?`${mio?"te faltan":"le faltan"} <b>${falta}</b>`
-             :(falta<0?`<b>${-falta}</b> por encima`:"justo")} (${pct}%).
-    <div style="font-size:.72rem;color:var(--gris);margin-top:3px">No cuentan los
-      etiquetados como incobrable, fallecido o sin local.</div></div>`;
+  return `<div class="obj-b" style="border-left-color:${col}">
+    <span class="n" style="color:${col}">${net}</span>
+    <b> de ${obj}</b> — objetivo de clientes activos de ${mesNombre()}
+    (<b style="color:${col}">${pct}%</b>)${
+      falta>0?`, ${mio?"te faltan":"le faltan"} <b>${falta}</b>`
+             :(falta<0?`, <b>${-falta}</b> por encima`:", justo")}.${nota}</div>`;
 }
 
 // ---- Objetivo de clientes activos (10/12/2026, Direccion) ----------------------
@@ -2552,6 +2570,12 @@ function pintarKanban(){
           ["Cierre inminente",act.filter(c=>opsActivas(c).some(o=>o.etapa==="cierre_inminente")).length,"cierre"],
           ["Finalizados sin renovar",src.filter(c=>c.estado!=="activo").length,"fin"],
           ["Cuota total/sem",plata(opsA.reduce((s,o)=>s+(o.cuota_semanal||0),0))]]);
+    // El objetivo del mes, arriba de todo (Direccion, 11/12/2026). Va en la pantalla de
+    // trabajo y no solo en Metricas: es la que el vendedor abre todos los dias, y un
+    // objetivo que hay que ir a buscar a otra pestaña no guia nada.
+    // Se inserta DESPUES de kpis() porque esa funcion reescribe #kpis entera.
+    document.getElementById("kpis")
+      .insertAdjacentHTML("afterbegin", objetivoPropio(quien));
     src = aplicarKpi(src);
   }
 
