@@ -133,11 +133,27 @@ nav .pin{display:inline-block;min-width:17px;padding:0 5px;margin-left:4px;backg
 /* El objetivo del mes. Va ARRIBA de las tarjetas y con su propio formato: no es un
    numero mas de la fila -- los de la fila cambian al filtrar y este NO, porque se mide
    sobre la cartera entera. Si fuera una tarjeta mas, poner un filtro lo movería y el
-   objetivo del mes dejaria de ser el objetivo del mes. */
-.obj-b{margin:12px 14px 0;font-size:.82rem;background:#fff;border:1px solid var(--borde);
-  border-left:4px solid var(--gris);border-radius:9px;padding:9px 12px;line-height:1.45}
-.obj-b .n{font-size:1.25rem;font-weight:800}
-.obj-b .p{font-size:.72rem;color:var(--gris);margin-top:3px}
+   objetivo del mes dejaria de ser el objetivo del mes.
+   Pesa mas que una tarjeta a proposito (Direccion, 11/12/2026): es el numero con el que
+   se mide el mes y se revisa en la reunion semanal, asi que tiene que ganarle a la fila
+   de abajo. El color lo pone el cumplimiento, y la barra se lee de un vistazo sin
+   hacer la cuenta. */
+.obj-b{--c:var(--gris); --bg:#f6f7f9;
+  margin:12px 14px 2px;background:var(--bg);border:1px solid var(--borde);
+  border-left:6px solid var(--c);border-radius:11px;padding:12px 14px 13px;
+  box-shadow:0 1px 5px rgba(0,0,0,.07)}
+.obj-b .lab{font-size:.66rem;font-weight:800;color:var(--gris);text-transform:uppercase;
+  letter-spacing:.05em;margin-bottom:3px}
+.obj-b .top{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.obj-b .n{font-size:2rem;font-weight:800;color:var(--c);line-height:1}
+.obj-b .de{font-size:1rem;font-weight:700;color:#374151}
+.obj-b .pct{margin-left:auto;font-size:1rem;font-weight:800;color:#fff;background:var(--c);
+  border-radius:999px;padding:3px 11px;white-space:nowrap}
+.obj-b .bar{height:9px;border-radius:999px;background:#fff;border:1px solid var(--borde);
+  margin:9px 0 7px;overflow:hidden}
+.obj-b .bar i{display:block;height:100%;background:var(--c);border-radius:999px}
+.obj-b .falta{font-size:.9rem;font-weight:700;color:#1f2937}
+.obj-b .p{font-size:.73rem;color:var(--gris);margin-top:4px;line-height:1.4}
 .kfiltro{margin:2px 14px 0;font-size:.76rem;background:#eaf2fb;border-left:3px solid var(--azul);
          border-radius:6px;padding:6px 9px;color:#23507d}
 
@@ -510,7 +526,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-11b";
+const VERSION="2026-12-11c";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -1999,18 +2015,28 @@ function objetivoPropio(quien){
     :fuera?`, sin los <b>${fuera}</b> etiquetados como incobrable, fallecido o sin local`
     :" y sin etiquetar"}. No lo mueven los filtros de arriba.</div>`;
   const obj=objDe(quien);
-  if(obj===null) return `<div class="obj-b">Todavía no ${mio?"te fijaron":"le fijaron a "
-    +esc(quien)} el <b>objetivo de clientes activos de ${mesNombre()}</b>. Lo carga ${
-    mio?"tu líder":"gerencia o el supervisor de la zona"} desde el Panel Supervisor.
-    ${mio?"Tenés":"Tiene"} <b>${net}</b>.${nota}</div>`;
+  if(obj===null) return `<div class="obj-b">
+    <div class="lab">Objetivo de clientes activos &middot; ${mesNombre()}</div>
+    <div class="top"><span class="n">${net}</span></div>
+    <div class="falta" style="margin-top:7px">Todavía no ${mio?"te fijaron":"le fijaron a "
+      +esc(quien)} el objetivo de este mes.</div>
+    <div class="p">Lo carga ${mio?"tu líder":"gerencia o el supervisor de la zona"} desde
+      el Panel Supervisor.</div>${nota}</div>`;
   const pct=obj?Math.round(net*100/obj):null, falta=obj-net;
-  const col = pct>=100 ? "var(--verde)" : pct>=85 ? "var(--naranja)" : "var(--rojo)";
-  return `<div class="obj-b" style="border-left-color:${col}">
-    <span class="n" style="color:${col}">${net}</span>
-    <b> de ${obj}</b> — objetivo de clientes activos de ${mesNombre()}
-    (<b style="color:${col}">${pct}%</b>)${
-      falta>0?`, ${mio?"te faltan":"le faltan"} <b>${falta}</b>`
-             :(falta<0?`, <b>${-falta}</b> por encima`:", justo")}.${nota}</div>`;
+  // Los tres niveles son los mismos de la tabla del Panel Supervisor: un vendedor no
+  // puede ver verde en su pantalla y naranja en la del lider.
+  const col = pct>=100 ? "--verde" : pct>=85 ? "--naranja" : "--rojo";
+  const bg  = pct>=100 ? "#e9f7f4" : pct>=85 ? "#fdf1e7" : "#fbeceb";
+  return `<div class="obj-b" style="--c:var(${col});--bg:${bg}">
+    <div class="lab">Objetivo de clientes activos &middot; ${mesNombre()}</div>
+    <div class="top"><span class="n">${net}</span><span class="de">de ${obj}</span>
+      <span class="pct">${pct}%</span></div>
+    <div class="bar"><i style="width:${Math.min(100,pct||0)}%"></i></div>
+    <div class="falta">${
+      falta>0 ? `${mio?"Te faltan":"Le faltan"} ${falta} ${falta===1?"cliente":"clientes"}
+                 para llegar.`
+    : falta<0 ? `${mio?"Estás":"Está"} ${-falta} por encima del objetivo.`
+    :           `${mio?"Llegaste":"Llegó"} justo al objetivo.`}</div>${nota}</div>`;
 }
 
 // ---- Objetivo de clientes activos (10/12/2026, Direccion) ----------------------
