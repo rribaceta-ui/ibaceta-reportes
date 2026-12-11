@@ -1,0 +1,96 @@
+{
+  "descripcion": "Stock inmovilizado y oportunidades por tienda de IBACETA (Equipamiento + Hogar). Mismos datos que el informe Análisis de Stock x Ventas por Tienda.",
+  "generado": "2026-12-11T13:11:21",
+  "fecha_corte": "2026-12-11",
+  "moneda": "ARS (pesos argentinos)",
+  "fechas": "ISO AAAA-MM-DD",
+  "actualizacion": "Una vez por día, de noche (la corrida del pipeline). Los datos llegan hasta el cierre del día anterior.",
+  "definiciones": [
+    "Inmovilizado = el producto YA ESTABA en stock en la tienda al empezar el período y no se vendió en esa tienda durante el período. Lo que llegó adentro del período no cuenta.",
+    "Las ventas que se miran son las del canal tiendas (salones, web y calle); quedan afuera Mercado Libre y Mayorista.",
+    "Oportunidad = producto que se vende en al menos una tienda en el período y no tiene stock en otras tiendas activas.",
+    "Hay 4 períodos fijos (30d, 60d, 90d, ytd = todo el año). No hay período a medida."
+  ],
+  "periodos": {
+    "30d": {
+      "archivo": "stock_30d.json",
+      "etiqueta": "Últimos 30 días",
+      "desde": "2026-11-11",
+      "hasta": "2026-12-11",
+      "productos_inmovilizados": 1043,
+      "posiciones_inmovilizadas": 3020,
+      "oportunidades": 593
+    },
+    "60d": {
+      "archivo": "stock_60d.json",
+      "etiqueta": "Últimos 60 días",
+      "desde": "2026-10-12",
+      "hasta": "2026-12-11",
+      "productos_inmovilizados": 964,
+      "posiciones_inmovilizadas": 2319,
+      "oportunidades": 789
+    },
+    "90d": {
+      "archivo": "stock_90d.json",
+      "etiqueta": "Últimos 90 días",
+      "desde": "2026-09-12",
+      "hasta": "2026-12-11",
+      "productos_inmovilizados": 865,
+      "posiciones_inmovilizadas": 1924,
+      "oportunidades": 918
+    },
+    "ytd": {
+      "archivo": "stock_ytd.json",
+      "etiqueta": "Todo 2026",
+      "desde": "2026-01-01",
+      "hasta": "2026-12-11",
+      "productos_inmovilizados": 368,
+      "posiciones_inmovilizadas": 604,
+      "oportunidades": 1466
+    }
+  },
+  "tiendas": [
+    "ALAMEDA",
+    "CABA",
+    "DEPOSITO MULTIESPACIO",
+    "MAIPU",
+    "RIO CUARTO",
+    "SAN JUAN",
+    "SAN LUIS",
+    "SAN MARTIN",
+    "SAN RAFAEL",
+    "TUNUYAN",
+    "VIDELA CASTILLO",
+    "VILLA KRAUSE",
+    "VILLA MERCEDES"
+  ],
+  "estructura_de_cada_archivo": [
+    "periodo",
+    "generado",
+    "resumen_por_tienda",
+    "inmovilizados_por_producto",
+    "inmovilizados_por_tienda",
+    "oportunidades"
+  ],
+  "diccionario_de_campos": {
+    "codigo": "Clave del producto en el ERP: SECTOR*ARTICULO (ej. 3*16326). El código solo se repite entre sectores.",
+    "producto": "Descripción del producto.",
+    "sector": "EQUIPAMIENTO u HOGAR (el informe solo analiza esos dos).",
+    "rubro": "Rubro del ERP.",
+    "tienda": "Depósito/tienda donde está el stock.",
+    "stock": "Unidades en stock en esa tienda.",
+    "costo_unitario": "Costo de lista del producto (PRECIO_DE_COSTO del ERP), en pesos.",
+    "valor_stock": "stock x costo_unitario, en pesos.",
+    "precio_lista": "Precio de lista de venta (PRECIO_DE_VENTA del ERP), en pesos. Dato extra, no figura en las tablas del informe.",
+    "ultima_venta_tienda": "Fecha de la última venta de ese producto en esa tienda (puede ser de 2025). null = sin registro.",
+    "ultima_venta": "En la vista por producto: la fecha más reciente entre todas las tiendas con stock.",
+    "vendido_sistema_unidades": "Unidades vendidas del producto en TODAS las tiendas durante el período. 0 = sin movimiento.",
+    "vendido_sistema_ultima_venta": "Fecha de la última venta del producto en cualquier tienda (null = sin registro).",
+    "tiendas_con_stock": "Tiendas donde está inmovilizado el producto (vista por producto).",
+    "stock_total": "Suma del stock inmovilizado en todas las tiendas (vista por producto).",
+    "valor_total": "Suma del valor del stock inmovilizado, en pesos (vista por producto).",
+    "unidades_vendidas_periodo": "Oportunidades: unidades vendidas en el período en las tiendas donde sí se vende.",
+    "tiendas_donde_vende": "Oportunidades: tiendas donde el producto se vendió en el período.",
+    "tiendas_sin_stock": "Oportunidades: tiendas activas que no tienen stock del producto (candidatas a recibirlo)."
+  }
+}
