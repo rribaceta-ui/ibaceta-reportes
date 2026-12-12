@@ -1,6 +1,6 @@
 {
   "descripcion": "Stock inmovilizado y oportunidades por tienda de IBACETA (Equipamiento + Hogar). Mismos datos que el informe Análisis de Stock x Ventas por Tienda.",
-  "generado": "2026-12-11T13:11:21",
+  "generado": "2026-12-12T07:51:09",
   "fecha_corte": "2026-12-11",
   "moneda": "ARS (pesos argentinos)",
   "fechas": "ISO AAAA-MM-DD",
@@ -18,17 +18,17 @@
       "desde": "2026-11-11",
       "hasta": "2026-12-11",
       "productos_inmovilizados": 1043,
-      "posiciones_inmovilizadas": 3020,
-      "oportunidades": 593
+      "posiciones_inmovilizadas": 3006,
+      "oportunidades": 596
     },
     "60d": {
       "archivo": "stock_60d.json",
       "etiqueta": "Últimos 60 días",
       "desde": "2026-10-12",
       "hasta": "2026-12-11",
-      "productos_inmovilizados": 964,
-      "posiciones_inmovilizadas": 2319,
-      "oportunidades": 789
+      "productos_inmovilizados": 963,
+      "posiciones_inmovilizadas": 2312,
+      "oportunidades": 790
     },
     "90d": {
       "archivo": "stock_90d.json",
@@ -36,8 +36,8 @@
       "desde": "2026-09-12",
       "hasta": "2026-12-11",
       "productos_inmovilizados": 865,
-      "posiciones_inmovilizadas": 1924,
-      "oportunidades": 918
+      "posiciones_inmovilizadas": 1921,
+      "oportunidades": 919
     },
     "ytd": {
       "archivo": "stock_ytd.json",
@@ -46,7 +46,7 @@
       "hasta": "2026-12-11",
       "productos_inmovilizados": 368,
       "posiciones_inmovilizadas": 604,
-      "oportunidades": 1466
+      "oportunidades": 1467
     }
   },
   "tiendas": [
