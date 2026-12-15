@@ -532,7 +532,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-11d";
+const VERSION="2026-12-15a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -1872,7 +1872,8 @@ function pintarSupervisor(){
     const v = asignaciones[String(c.codigo)] || c.vendedor_asig
               || (c.division ? vendedorDe(c) : "");
     if(!v) return;
-    const r=porV[v]||(porV[v]={v,div:c.division||"",act:0,net:0,ops:0,cie:0,fin:0,sin:0,cuotas:[],
+    const r=porV[v]||(porV[v]={v,div:c.division||"",act:0,net:0,ini:0,ops:0,cie:0,fin:0,sin:0,
+                               cuotas:[],
                                pIni:0,pFin:0,pBaja:0,pRefin:0,pReact:0,pNue:0,pNoRep:0});
     if(!r.div && c.division) r.div=c.division;
     // El periodo elegido arriba, pero de ESTE vendedor. Es lo que le deja al supervisor
@@ -1880,6 +1881,10 @@ function pintarSupervisor(){
     const kp=kpisPeriodo([c],rPer);
     r.pIni+=kp.conIni; r.pFin+=kp.conFin; r.pBaja+=kp.bajas; r.pRefin+=kp.refin;
     r.pReact+=kp.react; r.pNue+=kp.nuevos; r.pNoRep+=kp.noRepuso;
+    // Con cuantos arranco el mes. Va FUERA del `if` de activo que sigue: el que tenia
+    // plan el ultimo dia del mes pasado y lo termino desde entonces cuenta igual en el
+    // inicio -- es justamente la baja que la columna tiene que mostrar.
+    if(!DESCARTE.includes(tagDe(c.codigo)) && conPlanAlIniciarMes(c)) r.ini++;
     if(c.estado==="activo"){
       r.act++;
       // Activos NETOS: sin los tres descartes (Direccion, 10/12/2026). Un incobrable,
@@ -2016,6 +2021,22 @@ function objetivoPropio(quien){
   const net=suya.filter(c=>!DESCARTE.includes(tagDe(c.codigo))).length;
   const fuera=suya.length-net;
   const mio=esVend();
+  // Con cuantos arranco el mes, el mismo numero que ve su lider en el Panel Supervisor
+  // (Direccion, 15/12/2026). Se cuenta sobre la cartera ENTERA y no sobre `suya`: el
+  // cliente que tenia plan el 30 y lo termino desde entonces ya no esta activo hoy,
+  // y es justamente la baja que hay que mostrar.
+  const iniMes=clientes.filter(c=>esDe(c,quien)
+                  && !DESCARTE.includes(tagDe(c.codigo))
+                  && conPlanAlIniciarMes(c)).length;
+  const mov=net-iniMes;
+  const lineaMov=`<div class="falta" style="font-weight:600;margin-top:5px;color:${
+      mov>0?"var(--verde)":mov<0?"var(--rojo)":"var(--gris)"}">${
+      mov>0 ? `${mio?"Empezaste":"Empezó"} el mes con <b>${iniMes}</b>: ${
+                mio?"sumaste":"sumó"} <b>${mov}</b>.`
+    : mov<0 ? `${mio?"Empezaste":"Empezó"} el mes con <b>${iniMes}</b>: ${
+                mio?"perdiste":"perdió"} <b>${-mov}</b>.`
+    :         `${mio?"Empezaste":"Empezó"} el mes con <b>${iniMes}</b>: ${
+                mio?"estás":"está"} igual.`}</div>`;
   const nota=`<div class="p">Son los clientes con plan activo${
     fuera===1?", sin <b>1</b> etiquetado como incobrable, fallecido o sin local"
     :fuera?`, sin los <b>${fuera}</b> etiquetados como incobrable, fallecido o sin local`
@@ -2026,6 +2047,7 @@ function objetivoPropio(quien){
     <div class="top"><span class="n">${net}</span></div>
     <div class="falta" style="margin-top:7px">Todavía no ${mio?"te fijaron":"le fijaron a "
       +esc(quien)} el objetivo de este mes.</div>
+    ${lineaMov}
     <div class="p">Lo carga ${mio?"tu líder":"gerencia o el supervisor de la zona"} desde
       el Panel Supervisor.</div>${nota}</div>`;
   const pct=obj?Math.round(net*100/obj):null, falta=obj-net;
@@ -2042,7 +2064,8 @@ function objetivoPropio(quien){
       falta>0 ? `${mio?"Te faltan":"Le faltan"} ${falta} ${falta===1?"cliente":"clientes"}
                  para llegar.`
     : falta<0 ? `${mio?"Estás":"Está"} ${-falta} por encima del objetivo.`
-    :           `${mio?"Llegaste":"Llegó"} justo al objetivo.`}</div>${nota}</div>`;
+    :           `${mio?"Llegaste":"Llegó"} justo al objetivo.`}</div>
+    ${lineaMov}${nota}</div>`;
 }
 
 // ---- Objetivo de clientes activos (10/12/2026, Direccion) ----------------------
@@ -2068,12 +2091,16 @@ function objetivosHtml(filas){
   // los que YA tienen objetivo. El cumplimiento se calcula con el segundo: dividir los
   // activos de todos por el objetivo de unos pocos daba 401% y "cumplido", que es
   // exactamente el tipo de numero que no cierra con lo que se ve al lado.
-  let tNet=0, tNetObj=0, tObj=0, nConObj=0;
+  let tNet=0, tNetObj=0, tObj=0, nConObj=0, tIni=0;
   const cuerpo=vs.map(r=>{
     const a=avActividad[r.v]||{}, m=(a.meses===undefined?null:a.meses);
     const veterano = m!==null && m>=12;
     const obj=objDe(r.v,k), prev=objDe(r.v,kp);
-    tNet+=r.net; if(obj!==null){ tObj+=obj; tNetObj+=r.net; nConObj++; }
+    tNet+=r.net; tIni+=r.ini;
+    if(obj!==null){ tObj+=obj; tNetObj+=r.net; nConObj++; }
+    // Cuanto se movio la cartera en lo que va del mes. Es la pregunta que el objetivo
+    // no contesta solo: 76 sobre 77 parece bien, pero si arranco con 86 viene perdiendo.
+    const varM = r.net - r.ini;
     const pct = obj ? Math.round(r.net*100/obj) : null;
     const col = pct===null ? "var(--gris)"
               : pct>=100 ? "var(--verde)" : pct>=85 ? "var(--naranja)" : "var(--rojo)";
@@ -2085,17 +2112,23 @@ function objetivosHtml(filas){
           m===null?'<span style="color:var(--gris)">—</span>'
           : (m>=12 ? Math.floor(m/12)+(m>=24?" años":" año")+(m%12&&!a.piso?" y "+(m%12)+" m":"")
                    : m+" meses") + (a.piso?" o más":"")}</td>
-      <td style="font-weight:700">${r.net}${r.act!==r.net
+      <td data-orden="${r.ini}" style="color:var(--gris)">${r.ini}</td>
+      <td data-orden="${r.net}" style="font-weight:700">${r.net}${r.act!==r.net
           ? `<span style="color:var(--gris);font-weight:400;font-size:.72rem"> (${r.act} con etiquetados)</span>`:""}</td>
-      <td>${edita
+      <td data-orden="${varM}" style="font-weight:700;color:${
+          varM>0?"var(--verde)":varM<0?"var(--rojo)":"var(--gris)"}">${
+          varM>0?"+"+varM:varM}</td>
+      <td data-orden="${obj===null?-1:obj}">${edita
           ? `<input type="number" min="0" max="500" value="${obj===null?"":obj}"
                     style="width:72px;padding:4px;border-radius:5px;border:1.5px solid ${
                       obj===null?"#ccd2d9":"#27ae60"};text-align:center;font-weight:700"
                     onchange="fijarObjetivo('${esc(r.v)}','${esc(r.div)}',this.value)">`
           : (obj===null?'<span style="color:var(--gris)">sin fijar</span>':`<b>${obj}</b>`)}
           ${prev!==null?`<div style="font-size:.68rem;color:var(--gris)">mes pasado: ${prev}</div>`:""}</td>
-      <td style="color:${col};font-weight:700">${pct===null?"—":pct+"%"}</td>
-      <td style="font-weight:700;color:${falta>0?"var(--rojo)":"var(--verde)"}">${
+      <td data-orden="${pct===null?-1:pct}" style="color:${col};font-weight:700">${
+          pct===null?"—":pct+"%"}</td>
+      <td data-orden="${falta===null?"":falta}" style="font-weight:700;color:${
+          falta>0?"var(--rojo)":"var(--verde)"}">${
           falta===null?"—":(falta>0?"faltan "+falta:(falta<0?"+"+(-falta):"cumplido"))}</td>
       <td style="color:var(--gris)">${veterano?"100":"—"}</td></tr>`;
   }).join("");
@@ -2113,6 +2146,15 @@ function objetivosHtml(filas){
   // encontrarlo. La fila TOTAL se queda igual -- ahi los totales estan alineados con
   // cada columna, que es para lo que sirve un pie de tabla.
   const faltaT=tObj-tNetObj;
+  // La variacion va tambien en el bloque destacado y no solo al pie de la tabla: es
+  // la mitad de la lectura del mes. Un cumplimiento del 95% con la cartera cayendo y
+  // uno con la cartera subiendo piden cosas distintas en la reunion del lunes.
+  const varT=tNet-tIni;
+  const lineaVar=`<div class="falta" style="font-weight:600;margin-top:5px;color:${
+      varT>0?"var(--verde)":varT<0?"var(--rojo)":"var(--gris)"}">${
+      varT>0 ? `Empezó el mes con <b>${tIni}</b> y sumó <b>${varT}</b>.`
+    : varT<0 ? `Empezó el mes con <b>${tIni}</b> y perdió <b>${-varT}</b>.`
+    :          `Empezó el mes con <b>${tIni}</b> y está igual.`}</div>`;
   const hero = !tObj
     ? `<div class="obj-b en-panel">
         <div class="lab">Total de la unidad &middot; ${vs.length} vendedores</div>
@@ -2120,6 +2162,7 @@ function objetivosHtml(filas){
           <span class="ref">referencia ${ref}</span></div>
         <div class="falta" style="margin-top:7px">Todavía no hay ningún objetivo cargado
           para ${mesNombre()}.</div>
+        ${lineaVar}
         <div class="p">Son los clientes activos netos de hoy. El cumplimiento aparece
           cuando se carguen los objetivos del mes.</div></div>`
     : `<div class="obj-b en-panel" style="--c:var(${nivT});--bg:${
@@ -2133,6 +2176,7 @@ function objetivosHtml(filas){
                       objetivo del mes.`
         : faltaT<0 ? `La unidad está ${-faltaT} por encima del objetivo.`
         :            `La unidad llegó justo al objetivo.`}</div>
+        ${lineaVar}
         <div class="p">${nConObj<vs.length
           ? `La unidad tiene <b>${tNet}</b> activos netos entre ${vs.length} vendedores,
              pero el cumplimiento se mide sobre los <b>${nConObj}</b> que ya tienen
@@ -2145,28 +2189,36 @@ function objetivosHtml(filas){
     <div style="font-size:.78rem;color:var(--gris);margin:-4px 0 8px">
       <b>Activos netos</b> son los clientes con plan de hoy, sin los etiquetados como
       incobrable, fallecido o sin local: un negocio cerrado no es cartera que se pueda
-      sostener. El <b>objetivo del mes</b> lo fija su líder y tiene que ser
+      sostener. <b>Empezó el mes</b> es ese mismo número al último día del mes pasado y
+      la <b>variación</b> es lo que se movió desde entonces: el vendedor y la etiqueta
+      son los de hoy, así que un cliente que cambió de manos no figura como alta de uno
+      y baja del otro. El <b>objetivo del mes</b> lo fija su líder y tiene que ser
       alcanzable${edita?" — se escribe acá mismo y se guarda solo"
       :" — lo cargan gerencia y el supervisor de la zona"}; el vendedor lo ve en su
       pantalla y en Métricas.
     </div>
     <div style="overflow-x:auto"><table class="tabla">
       <tr><th>Vendedor</th><th>Antigüedad</th>
+          <th title="Activos netos que tenía el último día del mes pasado, reconstruido desde las fechas de cada plan">Empezó el mes</th>
           <th title="Clientes con plan activo, sin los etiquetados">Activos netos</th>
+          <th title="Cuántos clientes activos ganó o perdió en lo que va del mes">Variación</th>
           <th>Objetivo del mes</th><th>Cumpl.</th><th>Diferencia</th>
           <th title="La regla: 100 para el que lleva más de 12 meses">Referencia</th></tr>
       ${cuerpo}
-      <tr style="background:#f4f7fa;font-weight:700;border-top:2px solid var(--azul)">
+      <tfoot><tr style="background:#f4f7fa;font-weight:700;border-top:2px solid var(--azul)">
         <td>TOTAL de la unidad (${vs.length})</td><td>—</td>
+        <td style="color:var(--gris)">${tIni}</td>
         <td style="font-weight:700">${tNet}${nConObj<vs.length&&nConObj?`<div
             style="font-size:.68rem;color:var(--gris);font-weight:400">${tNetObj} de los
             ${nConObj} con objetivo</div>`:""}</td>
+        <td style="color:${tNet-tIni>0?"var(--verde)":tNet-tIni<0?"var(--rojo)":"var(--gris)"}">${
+            tNet-tIni>0?"+"+(tNet-tIni):tNet-tIni}</td>
         <td>${tObj}${nConObj<vs.length?`<div style="font-size:.68rem;color:var(--gris);font-weight:400">
             suma de los ${nConObj} de ${vs.length}</div>`:""}</td>
         <td style="color:${colT}">${pctT===null?"—":pctT+"%"}</td>
         <td style="color:${tObj-tNetObj>0?"var(--rojo)":"var(--verde)"}">${
             !tObj?"—":(tObj-tNetObj>0?"faltan "+(tObj-tNetObj):"cumplido")}</td>
-        <td style="color:var(--gris);font-weight:400">${ref}</td></tr>
+        <td style="color:var(--gris);font-weight:400">${ref}</td></tr></tfoot>
     </table></div></div>`;
 }
 
@@ -3506,6 +3558,17 @@ const _hitos=c=>(c.hitos||[]).map(h=>String(h).split("F")).filter(h=>h.length===
 // Cuantos planes tenia abiertos en una fecha. Hacia atras se reconstruye con la
 // ventana [inicio, fecha_fin] de cada operacion; el ERP solo dice que pasa hoy.
 const _abiertos=(hs,dia)=>hs.reduce((n,h)=>n+((h[0]<=dia&&dia<=h[1])?1:0),0);
+// Con cuantos clientes ARRANCO el mes: el estado del dia anterior al 1 (Direccion,
+// 15/12/2026). No hace falta ninguna foto guardada -- el ERP dice cuando empieza y
+// cuando termina cada plan, asi que el estado de cualquier dia se recalcula de los
+// hitos, igual que los KPI de periodo.
+// Lo que NO se puede reconstruir es de quien era el cliente ese dia ni que etiqueta
+// tenia: se usan las de HOY. Es a proposito, y es la decision que define la columna:
+// asi un cliente que cambio de manos no figura como alta de uno y baja del otro, y la
+// variacion mide VENTA, no reparto de cartera.
+const _finMesAnt=()=>{ const d=new Date(); d.setHours(0,0,0,0); d.setDate(1);
+                       d.setDate(d.getDate()-1); return _ymd(d); };
+const conPlanAlIniciarMes=c=>_abiertos(_hitos(c),_finMesAnt())>0;
 // Un cliente sin plan no esta en un solo lugar. Puede haberse ido limpio (FINALIZADO),
 // haber quedado debiendo (REFINANCIAR, sin resolver) o estar descartado. Son tres cosas
 // distintas y juntarlas daba mas bajas de las que hay.
@@ -4386,6 +4449,15 @@ document.querySelectorAll(".capa").forEach(c=>c.onclick=e=>{ if(e.target===c) ce
 // no depende de como se armo cada tabla ni de donde salieron sus filas, asi que
 // llega igual a las cuatro sesiones.
 function _valOrden(td){
+  // Si la celda trae `data-orden`, manda ese valor. Hace falta cuando lo que se ve no
+  // es el numero que ordena: un casillero `<input>` (el texto visible es ""), un total
+  // con una aclaracion al lado ("76 (78 con etiquetados)") o un signo adelante ("+2").
+  // Sin esto esas columnas se ordenaban como texto y el resultado no tenia sentido.
+  const dd = td && td.dataset ? td.dataset.orden : undefined;
+  if(dd!==undefined && dd!==null && dd!==""){
+    const n=parseFloat(dd);
+    return isNaN(n) ? {n:null, s:String(dd).toLowerCase()} : {n:n, s:String(dd)};
+  }
   const t=((td&&td.textContent)||"").replace(/\s+/g," ").trim();
   if(!t||t==="—"||t==="-") return {n:-Infinity,s:""};
   const f=/^(\d{2})\/(\d{2})\/(\d{4})/.exec(t);          // fecha DD/MM/AAAA
