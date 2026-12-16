@@ -532,7 +532,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-15a";
+const VERSION="2026-12-16a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -1872,8 +1872,7 @@ function pintarSupervisor(){
     const v = asignaciones[String(c.codigo)] || c.vendedor_asig
               || (c.division ? vendedorDe(c) : "");
     if(!v) return;
-    const r=porV[v]||(porV[v]={v,div:c.division||"",act:0,net:0,ini:0,ops:0,cie:0,fin:0,sin:0,
-                               cuotas:[],
+    const r=porV[v]||(porV[v]={v,div:c.division||"",act:0,net:0,ops:0,cie:0,fin:0,sin:0,cuotas:[],
                                pIni:0,pFin:0,pBaja:0,pRefin:0,pReact:0,pNue:0,pNoRep:0});
     if(!r.div && c.division) r.div=c.division;
     // El periodo elegido arriba, pero de ESTE vendedor. Es lo que le deja al supervisor
@@ -1881,10 +1880,6 @@ function pintarSupervisor(){
     const kp=kpisPeriodo([c],rPer);
     r.pIni+=kp.conIni; r.pFin+=kp.conFin; r.pBaja+=kp.bajas; r.pRefin+=kp.refin;
     r.pReact+=kp.react; r.pNue+=kp.nuevos; r.pNoRep+=kp.noRepuso;
-    // Con cuantos arranco el mes. Va FUERA del `if` de activo que sigue: el que tenia
-    // plan el ultimo dia del mes pasado y lo termino desde entonces cuenta igual en el
-    // inicio -- es justamente la baja que la columna tiene que mostrar.
-    if(!DESCARTE.includes(tagDe(c.codigo)) && conPlanAlIniciarMes(c)) r.ini++;
     if(c.estado==="activo"){
       r.act++;
       // Activos NETOS: sin los tres descartes (Direccion, 10/12/2026). Un incobrable,
@@ -1901,6 +1896,29 @@ function pintarSupervisor(){
   });
   const prom=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):0;
   const filas=Object.values(porV).filter(r=>r.act>0).sort((a,b)=>b.act-a.act);
+
+  // La tabla de objetivos se arma aparte, sobre la cartera ENTERA y no sobre `lista`
+  // (16/12/2026). Dos motivos, los dos reportados por el supervisor de Mendoza:
+  //   1. `filtrar()` saca a los clientes del beneficio de empleados y la pantalla del
+  //      vendedor no los sacaba, asi que el mismo vendedor tenia DOS numeros de activos
+  //      netos -- 43 en su pantalla y 41 en la del lider (caso PRIVAMAR). Ahora los dos
+  //      lados cuentan igual: cartera entera, sin empleados y sin los tres descartes.
+  //   2. `lista` ya paso por los filtros de la barra y por la tarjeta elegida. El
+  //      objetivo del mes no puede moverse porque alguien tilde un departamento, que es
+  //      la misma regla que ya cumple el bloque del vendedor.
+  const porVObj={};
+  clientes.filter(c=>!esEmpleado(c)).forEach(c=>{
+    const v = asignaciones[String(c.codigo)] || c.vendedor_asig
+              || (c.division ? vendedorDe(c) : "");
+    if(!v) return;
+    const r=porVObj[v]||(porVObj[v]={v,div:c.division||"",act:0,net:0,ini:0});
+    if(!r.div && c.division) r.div=c.division;
+    const desc=DESCARTE.includes(tagDe(c.codigo));
+    if(c.estado==="activo"){ r.act++; if(!desc) r.net++; }
+    // Fuera del `if`: el que tenia plan el 30 y lo termino es justamente la baja.
+    if(!desc && conPlanAlIniciarMes(c)) r.ini++;
+  });
+  const filasObj=Object.values(porVObj).filter(r=>r.act>0).sort((a,b)=>b.act-a.act);
   // ---- Tabla por departamento ----
   // Mismos criterios que el funnel: agrupa por departamento (no por departamento+
   // division), deja afuera a los huerfanos, ordena alfabeticamente y la cuota es el
@@ -1960,7 +1978,7 @@ function pintarSupervisor(){
       </table></div>
       ${huerf.length>200?`<div class="vacio">Mostrando los 200 más recientes de ${huerf.length}. Usá los filtros de arriba.</div>`:""}
     </div>` : "";
-  document.getElementById("tabla").innerHTML = objetivosHtml(filas) + `<div class="panel">
+  document.getElementById("tabla").innerHTML = objetivosHtml(filasObj) + `<div class="panel">
     <h3>Vendedores (${filas.length})</h3>
     <div style="font-size:.76rem;color:var(--gris);margin:-4px 0 8px">Solo los vendedores
       con cartera activa. <b>Última conexión</b> es cuándo abrió la app por última vez:
@@ -2017,7 +2035,9 @@ function objetivoPropio(quien){
   // La cartera ENTERA de esa persona, sin los filtros de la barra ni el de las tarjetas.
   // Es a proposito: el objetivo del mes no puede moverse porque alguien tilde un tipo de
   // negocio. Por eso tampoco es una tarjeta mas de la fila de arriba, que si se filtra.
-  const suya=clientes.filter(c=>esDe(c,quien)&&c.estado==="activo");
+  // Sin los del beneficio de empleados: no son cartera, y el Panel Supervisor ya los
+  // sacaba. Sin este filtro el vendedor veia 43 donde su lider veia 41 (16/12/2026).
+  const suya=clientes.filter(c=>esDe(c,quien)&&!esEmpleado(c)&&c.estado==="activo");
   const net=suya.filter(c=>!DESCARTE.includes(tagDe(c.codigo))).length;
   const fuera=suya.length-net;
   const mio=esVend();
@@ -2025,7 +2045,7 @@ function objetivoPropio(quien){
   // (Direccion, 15/12/2026). Se cuenta sobre la cartera ENTERA y no sobre `suya`: el
   // cliente que tenia plan el 30 y lo termino desde entonces ya no esta activo hoy,
   // y es justamente la baja que hay que mostrar.
-  const iniMes=clientes.filter(c=>esDe(c,quien)
+  const iniMes=clientes.filter(c=>esDe(c,quien) && !esEmpleado(c)
                   && !DESCARTE.includes(tagDe(c.codigo))
                   && conPlanAlIniciarMes(c)).length;
   const mov=net-iniMes;
