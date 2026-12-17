@@ -532,7 +532,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-17a";
+const VERSION="2026-12-17b";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -3546,8 +3546,11 @@ function filtrarEstado(e){ fEstado = (fEstado===e ? null : e); if(fEstado) fKpi=
 function aplicarEstado(lista){
   if(!fEstado) return lista;
   const r=rangoKpi();
-  if(fEstado==="conplan") return lista.filter(c=>CON_PLAN.includes(estadoEnPeriodo(c,r)));
-  return lista.filter(c=>estadoEnPeriodo(c,r)===fEstado);
+  // El mismo descarte que kpisPeriodo: si la tarjeta no los cuenta, la lista no los
+  // muestra. Contar y filtrar con reglas distintas separa el numero de su lista.
+  const l=lista.filter(c=>!DESCARTE.includes(tagDe(c.codigo)));
+  if(fEstado==="conplan") return l.filter(c=>CON_PLAN.includes(estadoEnPeriodo(c,r)));
+  return l.filter(c=>estadoEnPeriodo(c,r)===fEstado);
 }
 
 function _fe(txt){            // "dd/mm/aaaa" -> Date, o null
@@ -3639,6 +3642,11 @@ function kpisPeriodo(lista, r){
   (lista||[]).forEach(c=>{
     const hs=_hitos(c); if(!hs.length) return;
     const a0=_abiertos(hs,P), a1=_abiertos(hs,H);
+    // Los etiquetados quedan afuera de TODOS estos numeros (Direccion, 17/12/2026).
+    // Antes la tarjeta los contaba y el Panel Supervisor no, asi que la misma pantalla
+    // mostraba dos definiciones de "cliente activo". Se cuentan aparte, nada mas que
+    // para poder decir cuantos se sacaron.
+    if(DESCARTE.includes(tagDe(c.codigo))){ if(a0>0||a1>0) k.desc++; return; }
     if(a0>0) k.conIni++;
     if(a1>0) k.conFin++;
     const e=estadoEnPeriodo(c,r);
@@ -3646,7 +3654,6 @@ function kpisPeriodo(lista, r){
     // sin resolver, y por eso tiene tarea. El descartado ya no se recupera.
     if(e==="baja")  k.bajas++;
     else if(e==="refin") k.refin++;
-    else if(e==="desc")  k.desc++;
     // Nuevo es el que nunca habia tenido nada antes de la ventana. Si ya habia comprado
     // y volvio, es una reactivacion: no son lo mismo y no se mezclan.
     else if(e==="react") k.react++;
@@ -3708,8 +3715,9 @@ function tarjetasPeriodo(lista){
     ${fEstado?`<div class="pfiltro">Estás viendo <b>solo ese grupo</b> en el tablero de
       abajo. Tocá la tarjeta de nuevo para ver todo.</div>`:""}
     <div class="pnota">
-      ${k.desc?`<b>${k.desc}</b> están marcados incobrables o fallecidos: no cuentan para
-        recuperar porque ya se decidió sobre ellos.<br>`:""}
+      ${k.desc?`<b>${k.desc}</b> con plan están etiquetados (incobrable, fallecido o sin
+        local) y quedan <b>afuera de todos estos números</b>, igual que en el Panel
+        Supervisor y en Métricas.<br>`:""}
       De los ${k.siguio} que siguieron con plan,
       <b${k.noRepuso?' style="color:var(--rojo)"':''}>${k.noRepuso}</b> cerraron uno y no
       sacaron otro: siguen adentro, pero con menos. Es el aviso más temprano que hay.</div>
