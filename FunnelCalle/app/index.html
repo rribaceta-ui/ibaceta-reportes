@@ -349,6 +349,20 @@ a.tel{color:var(--azul);text-decoration:none;font-weight:600}
 .met-banda{font-size:.75rem;font-weight:700;color:#444}
 .met-med{font-size:.74rem;color:var(--gris);margin-top:3px}
 .met-det{font-size:.8rem;color:#333;margin-top:7px;border-top:1px solid #e6e9ed;padding-top:7px}
+.ic-card{flex:1 1 100%;background:#fff;border:1.5px solid #ccd2d9;border-left-width:5px;
+  border-radius:10px;padding:12px 14px}
+.ic-card.met-alto{border-left-color:#1d6b43;background:#f2faf5}
+.ic-card.met-medio{border-left-color:var(--azul);background:#f5f9ff}
+.ic-card.met-bajo{border-left-color:var(--naranja);background:#fffaf4}
+.ic-card.met-rojo{border-left-color:#c0392b;background:#fdf3f2}
+.ic-dos{display:flex;gap:26px;flex-wrap:wrap;margin-top:6px}
+.ic-uno{min-width:132px}
+.ic-eti{font-size:.7rem;font-weight:800;color:#666;text-transform:uppercase;letter-spacing:.03em}
+.ic-pct{font-size:2.1rem;font-weight:800;line-height:1.1}
+.ic-sub{font-size:.78rem;color:#444}
+.ic-pie{font-size:.78rem;color:#333;margin-top:9px;border-top:1px solid #e6e9ed;padding-top:8px}
+.ic-pie b{color:#000}
+.ic-mal{color:#c0392b;font-weight:700}
 .met-exp{font-size:.74rem;color:var(--gris);margin-top:5px;line-height:1.45}
 .met-sub{font-size:.76rem;color:#444;margin:1px 0 4px;line-height:1.4}
 .met-sube{color:#1d6b43;font-weight:800}
@@ -532,7 +546,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-17b";
+const VERSION="2026-12-17c";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -3285,6 +3299,67 @@ function _tarjetaObj(rot, pct, equipo, detalle, explica){
     ${explica?`<div class="met-exp">${explica}</div>`:""}</div>`;
 }
 
+// La tarjeta del Informe Calle de la Central. Va en lugar de la del mes de la planilla
+// -no al lado-: son el MISMO numero (mismo objetivo, al peso) y la planilla esta pegada
+// a mano, asi que mostrar las dos seria mostrar dos verdades. Direccion, 17/12/2026:
+// van los dos porcentajes, presentado y entregado, porque separan lo que depende del
+// vendedor de lo que no. El color lo manda el ENTREGADO, que es lo que se concreto y
+// lo que viene midiendo el semaforo.
+// "2026-12" -> "diciembre". El periodo comercial no es el mes calendario, pero el mes
+// que lo nombra si: diciembre va del 30/11 al 03/01 y la tarjeta muestra las fechas.
+const _mesIC=p=>{const m=/^(\d{4})-(\d{2})$/.exec(String(p||""));
+  return m ? MESES_ES[+m[2]-1] : (p||"");};
+function _tarjetaInforme(m){
+  if(m.ic_ops==null) return "";
+  const pc=m.ic_pct_conf, pp=m.ic_pct_pres;
+  // Cuanto del periodo paso. El mes comercial no es el calendario (diciembre va del
+  // 30/11 al 03/01), asi que se mide contra las fechas que manda la Central.
+  let avance=null, dias=null, total=null;
+  if(m.ic_desde && m.ic_hasta){
+    const d0=new Date(m.ic_desde+"T00:00:00"), d1=new Date(m.ic_hasta+"T00:00:00");
+    const hoy=new Date(); hoy.setHours(0,0,0,0);
+    total=Math.round((d1-d0)/86400000)+1;
+    dias=Math.min(total, Math.max(0, Math.round((hoy-d0)/86400000)+1));
+    if(total>0) avance=Math.round(dias/total*100);
+  }
+  const enCurso = avance!=null && avance<100;
+  // Con el mes a la mitad, 38% no es "Critico": es la mitad del mes. La banda solo se
+  // pinta cuando el periodo CERRO; mientras corre se muestra cuanto va transcurrido y
+  // cada uno se compara contra eso. Pintar de rojo a todos el dia 18 de 35 no informa.
+  const n = (pc==null || enCurso) ? null : (MET_NIVEL.find(x=>pc>=x[0]) || MET_NIVEL[3]);
+  const E=m.ic_estados||{};
+  const tra=[[E.en_revision,"en revisión"],[E.supervisar,"a supervisar"],
+             [E.pte_entrega,"pendiente de entrega"],[E.pte_confirmar,"pendiente de confirmar"],
+             [E.en_pausa,"en pausa"]].filter(x=>x[0]>0);
+  const cay=[[E.rechazada,"rechazada"],[E.anulada,"anulada"]].filter(x=>x[0]>0);
+  const li=(a,sing)=>a.map(x=>`<b>${x[0]}</b> ${x[1]}${x[0]>1&&sing?"s":""}`).join(" · ");
+  const rango = m.ic_desde&&m.ic_hasta
+      ? ` · del ${m.ic_desde.slice(8)}/${m.ic_desde.slice(5,7)} al ${m.ic_hasta.slice(8)}/${m.ic_hasta.slice(5,7)}` : "";
+  const pct=x=>x==null?"—":x+"%";
+  return `<div class="ic-card${n?" "+n[1]:" met-neutra"}">
+    <div class="met-rot">Mes de ${esc(_mesIC(m.ic_periodo))}${rango}</div>
+    <div class="ic-dos">
+      <div class="ic-uno"><div class="ic-eti">Presentado</div>
+        <div class="ic-pct" style="color:var(--azul)">${pct(pp)}</div>
+        <div class="ic-sub">${plata(m.ic_volumen)} · <b>${m.ic_ops}</b> operaci${m.ic_ops==1?"ón":"ones"}</div></div>
+      <div class="ic-uno"><div class="ic-eti">Entregado</div>
+        <div class="ic-pct" style="color:${n?(n[1]==="met-alto"?"#1d6b43":n[1]==="met-rojo"?"#c0392b":n[1]==="met-bajo"?"var(--naranja)":"var(--azul)"):"#888"}">${pct(pc)}</div>
+        <div class="ic-sub">${plata(m.ic_entregado)}${n?` · <b>${n[2]}</b>`:""}</div></div>
+      ${m.ic_objetivo?`<div class="ic-uno"><div class="ic-eti">Tu objetivo</div>
+        <div class="ic-sub" style="font-size:1rem;font-weight:700;margin-top:6px">${plata(m.ic_objetivo)}</div>
+        ${m.ic_eq_pres!=null?`<div class="ic-sub" style="color:var(--gris)">Tu equipo: <b>${pct(m.ic_eq_pres)}</b> presentado · <b>${pct(m.ic_eq_conf)}</b> entregado</div>`:""}</div>`:""}
+    </div>
+    <div class="ic-pie">
+      ${enCurso?`<b>Van ${dias} de ${total} días del mes (${avance}%)</b>: compará cada
+        número contra ese avance. La banda de cumplimiento aparece cuando el mes cierra.<br>`:""}
+      ${tra.length?`Trabadas: ${li(tra,false)}.<br>`:""}
+      ${cay.length?`<span class="ic-mal">Se cayeron: ${li(cay,true)}.</span><br>`:""}
+      Sale del <b>Informe Calle de la Central</b> y se calcula en el momento. Presentado es
+      todo lo que presentaste; entregado es lo que se concretó. Lo que presentaste
+      <b>no incluye</b> rechazadas, anuladas ni en pausa.</div>
+  </div>`;
+}
+
 function pintarMetricas(){
   // El tablero deja contenido en cuatro contenedores, no en uno: si no se limpian
   // todos, Metricas aparece DEBAJO del kanban y de las tarjetas de periodo.
@@ -3405,12 +3480,14 @@ function pintarMetricas(){
     ${(()=>{
        const E=((R.objetivos_equipo||{})[m.zona])||{};
        const hayQ=[1,2,3,4].filter(q=>m["obj_q"+q]!=null||E["q"+q]!=null);
-       if(m.obj_mensual==null && m.obj_anual==null && !hayQ.length) return "";
+       if(m.obj_mensual==null && m.obj_anual==null && !hayQ.length
+          && m.ic_ops==null) return "";
        const Q=["1er","2do","3er","4to"];
        return `<div class="met-titulo">Cómo venís contra tu objetivo</div>
          <div class="met-grid">
-         ${_tarjetaObj("Mes de "+esc(m.obj_mes||R.objetivos_mes||""), m.obj_mensual,
-            E.mensual, "", "El último mes con el objetivo ya cargado.")}
+         ${m.ic_ops!=null ? _tarjetaInforme(m)
+            : _tarjetaObj("Mes de "+esc(m.obj_mes||R.objetivos_mes||""), m.obj_mensual,
+                E.mensual, "", "El último mes con el objetivo ya cargado.")}
          ${hayQ.map(q=>{
             // "En curso" y "le falta un mes" son cosas distintas: el trimestre esta en
             // curso si alguno de sus meses todavia no cerro; que a este vendedor le
