@@ -532,7 +532,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-16a";
+const VERSION="2026-12-17a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -3532,7 +3532,13 @@ function cerrarTareaRubro(cod){
 // calendario: "trimestre" aca son 90 dias para atras desde hoy.
 const GRANOS=[[7,"Última semana"],[30,"Último mes"],[90,"Últimos 3 meses"],
               [180,"Últimos 6 meses"],[365,"Último año"]];
-let granoKpi=30, desplKpi=0;
+// Arranca en UNA SEMANA (Direccion, 17/12/2026). La revision con cada vendedor es
+// semanal, asi que la ventana que abre tiene que ser la de esa reunion. Con el mes por
+// defecto la tarjeta mostraba el arrastre de 30 dias justo al lado de "Empezo el mes"
+// del Panel Supervisor, que corta el 30/11: dos numeros de arranque distintos en la
+// misma pantalla, y ninguna forma de saber a simple vista que median fechas distintas.
+// No se guarda la eleccion a proposito: cada vez que se entra se vuelve a la semana.
+let granoKpi=7, desplKpi=0;
 // Cual de las cinco tarjetas esta tocada. null = sin filtrar.
 let fEstado=null;
 function filtrarEstado(e){ fEstado = (fEstado===e ? null : e); if(fEstado) fKpi=null; pintar(); }
