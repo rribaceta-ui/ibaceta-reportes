@@ -546,7 +546,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-17c";
+const VERSION="2026-12-17d";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -3312,21 +3312,15 @@ const _mesIC=p=>{const m=/^(\d{4})-(\d{2})$/.exec(String(p||""));
 function _tarjetaInforme(m){
   if(m.ic_ops==null) return "";
   const pc=m.ic_pct_conf, pp=m.ic_pct_pres;
-  // Cuanto del periodo paso. El mes comercial no es el calendario (diciembre va del
-  // 30/11 al 03/01), asi que se mide contra las fechas que manda la Central.
-  let avance=null, dias=null, total=null;
-  if(m.ic_desde && m.ic_hasta){
-    const d0=new Date(m.ic_desde+"T00:00:00"), d1=new Date(m.ic_hasta+"T00:00:00");
-    const hoy=new Date(); hoy.setHours(0,0,0,0);
-    total=Math.round((d1-d0)/86400000)+1;
-    dias=Math.min(total, Math.max(0, Math.round((hoy-d0)/86400000)+1));
-    if(total>0) avance=Math.round(dias/total*100);
-  }
-  const enCurso = avance!=null && avance<100;
-  // Con el mes a la mitad, 38% no es "Critico": es la mitad del mes. La banda solo se
-  // pinta cuando el periodo CERRO; mientras corre se muestra cuanto va transcurrido y
-  // cada uno se compara contra eso. Pintar de rojo a todos el dia 18 de 35 no informa.
-  const n = (pc==null || enCurso) ? null : (MET_NIVEL.find(x=>pc>=x[0]) || MET_NIVEL[3]);
+  const enCurso = !!m.ic_en_curso;
+  // Con el mes en curso el color lo manda el RITMO -entregado / avance laboral-, el
+  // mismo criterio del semaforo de vendedores (Direccion, 12/08/2026): 100 es ir
+  // exactamente en linea. El % crudo no sirve para pintar a mitad de mes: el dia 18 de
+  // 35 el 38% de Boeris no es "Critico", es ir al 70% del ritmo que necesita.
+  // El ritmo se calcula en el pipeline, con PUNTOS LABORALES (Lun-Vie 1, Sab 0,5,
+  // Dom 0), no con dias corridos.
+  const med = enCurso ? m.ic_ritmo : pc;
+  const n = med==null ? null : (MET_NIVEL.find(x=>med>=x[0]) || MET_NIVEL[3]);
   const E=m.ic_estados||{};
   const tra=[[E.en_revision,"en revisión"],[E.supervisar,"a supervisar"],
              [E.pte_entrega,"pendiente de entrega"],[E.pte_confirmar,"pendiente de confirmar"],
@@ -3344,14 +3338,19 @@ function _tarjetaInforme(m){
         <div class="ic-sub">${plata(m.ic_volumen)} · <b>${m.ic_ops}</b> operaci${m.ic_ops==1?"ón":"ones"}</div></div>
       <div class="ic-uno"><div class="ic-eti">Entregado</div>
         <div class="ic-pct" style="color:${n?(n[1]==="met-alto"?"#1d6b43":n[1]==="met-rojo"?"#c0392b":n[1]==="met-bajo"?"var(--naranja)":"var(--azul)"):"#888"}">${pct(pc)}</div>
-        <div class="ic-sub">${plata(m.ic_entregado)}${n?` · <b>${n[2]}</b>`:""}</div></div>
+        <div class="ic-sub">${plata(m.ic_entregado)}</div>
+        ${enCurso&&m.ic_ritmo!=null?`<div class="ic-sub"><b>Ritmo ${m.ic_ritmo}</b>${n?` · ${n[2]}`:""}</div>`
+          :n?`<div class="ic-sub"><b>${n[2]}</b></div>`:""}</div>
       ${m.ic_objetivo?`<div class="ic-uno"><div class="ic-eti">Tu objetivo</div>
         <div class="ic-sub" style="font-size:1rem;font-weight:700;margin-top:6px">${plata(m.ic_objetivo)}</div>
-        ${m.ic_eq_pres!=null?`<div class="ic-sub" style="color:var(--gris)">Tu equipo: <b>${pct(m.ic_eq_pres)}</b> presentado · <b>${pct(m.ic_eq_conf)}</b> entregado</div>`:""}</div>`:""}
+        ${m.ic_eq_pres!=null?`<div class="ic-sub" style="color:var(--gris)">Tu equipo: <b>${pct(m.ic_eq_pres)}</b> presentado · <b>${pct(m.ic_eq_conf)}</b> entregado${enCurso&&m.ic_eq_ritmo!=null?` · ritmo <b>${m.ic_eq_ritmo}</b>`:""}</div>`:""}</div>`:""}
     </div>
     <div class="ic-pie">
-      ${enCurso?`<b>Van ${dias} de ${total} días del mes (${avance}%)</b>: compará cada
-        número contra ese avance. La banda de cumplimiento aparece cuando el mes cierra.<br>`:""}
+      ${enCurso&&m.ic_avance!=null?`Va el <b>${m.ic_avance}%</b> del mes, y entregaste el
+        <b>${pct(pc)}</b> de tu objetivo: ésos dos dan el <b>ritmo ${m.ic_ritmo==null?"—":m.ic_ritmo}</b>
+        — 100 es ir justo en línea. El color lo manda el ritmo, no el porcentaje.<br>`:""}
+      ${enCurso&&tra.length?`Lo que tenés <b>presentado y sin entregar</b> es lo que podés
+        empujar para subir ese ritmo.<br>`:""}
       ${tra.length?`Trabadas: ${li(tra,false)}.<br>`:""}
       ${cay.length?`<span class="ic-mal">Se cayeron: ${li(cay,true)}.</span><br>`:""}
       Sale del <b>Informe Calle de la Central</b> y se calcula en el momento. Presentado es
