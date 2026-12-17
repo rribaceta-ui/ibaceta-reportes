@@ -546,7 +546,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-17d";
+const VERSION="2026-12-17e";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -3279,6 +3279,40 @@ function _tarjetaMix(rot, valor, unidad, ref, refZ, zona, cuerpo, explica){
     <div class="met-exp">${explica}</div></div>`;
 }
 
+// Frutillas (Direccion, 17/12/2026): el ejercicio de focalizacion que paga un adicional
+// por ofrecer ciertos productos. Se cuenta CUANTAS vendio, no cuanto cobro -- si la
+// frutilla se pago o no es de administracion, no de conduccion comercial.
+// Va SIN banda de color, como las de mix: no hay un objetivo de frutillas fijado, y
+// pintar de rojo al que lleva 2 seria afirmar una meta que nadie decidio. Lo que si
+// dice la tarjeta es el numero de la zona y el de toda Calle, que es lo que deja ver
+// de una si el programa se esta usando o no.
+const _ddmm=f=>{const x=String(f||"");
+  return x.length>=10 ? x.slice(8,10)+"/"+x.slice(5,7) : x;};
+function _tarjetaFrutillas(m){
+  if(m.fr_mes==null) return "";
+  const z=m.fr_zona, zm=m.fr_zona_mes, zv=m.fr_zona_vend, um=m.fr_unidad_mes;
+  const mias=m.fr_mes, tot=m.fr_total;
+  const cuerpo = mias
+    ? `<div class="met-med">Desde que arrancó el programa llevás <b>${tot}</b>${
+        m.fr_ultima?` · la última, el <b>${_ddmm(m.fr_ultima)}</b>`:""}.</div>`
+    : (tot ? `<div class="met-med">Llevás <b>${tot}</b> desde que arrancó el programa,
+        ${m.fr_ultima?`la última el <b>${_ddmm(m.fr_ultima)}</b>`:""}, pero
+        <b>ninguna este mes</b>.</div>`
+      : `<div class="met-med"><b>Todavía no vendiste ninguna.</b></div>`);
+  const comp = z!=null
+    ? `<div class="met-med">Este mes tu zona (${esc(z)}) lleva <b>${zm}</b>${
+        zv?` entre <b>${zv}</b> vendedores`:" — <b>ninguna</b>"} · toda Calle:
+        <b>${um}</b>.</div>`
+    : "";
+  return `<div class="met-card met-neutra">
+    <div class="met-rot">Frutillas del mes</div>
+    <div class="met-num met-gris">${mias}</div>
+    ${cuerpo}${comp}
+    <div class="met-exp">Cuántas frutillas vendiste en el mes. <b>Se cuentan todas</b>,
+      estén cobradas o no: si el adicional ya se pagó lo ve administración, acá lo que
+      importa es cuántas se ofrecieron.</div></div>`;
+}
+
 // Los cuatro niveles del cumplimiento son los de Direccion del 12/08/2026, los mismos
 // del semaforo trimestral: no se inventa una escala nueva para la misma pregunta.
 const MET_NIVEL=[[100,"met-alto","Cumple"],[85,"met-medio","Cerca"],
@@ -3474,6 +3508,7 @@ function pintarMetricas(){
         `En qué se va lo que vendés, al lado de tu zona y de toda Calle. <b>No tiene un
          número correcto</b> — lo que se mira es si tu barra está repartida distinto que
          las de abajo, y hacia qué lado.`):""}
+      ${_tarjetaFrutillas(m)}
     </div>
     ${_bloqueCobertura(m, R)}
     ${(()=>{
