@@ -1,7 +1,7 @@
 {
   "descripcion": "Stock inmovilizado y oportunidades por tienda de IBACETA (Equipamiento + Hogar). Mismos datos que el informe Análisis de Stock x Ventas por Tienda.",
-  "generado": "2026-12-19T07:35:20",
-  "fecha_corte": "2026-12-18",
+  "generado": "2026-12-19T21:34:05",
+  "fecha_corte": "2026-12-19",
   "moneda": "ARS (pesos argentinos)",
   "fechas": "ISO AAAA-MM-DD",
   "actualizacion": "Una vez por día, de noche (la corrida del pipeline). Los datos llegan hasta el cierre del día anterior.",
@@ -15,35 +15,35 @@
     "30d": {
       "archivo": "stock_30d.json",
       "etiqueta": "Últimos 30 días",
-      "desde": "2026-11-18",
-      "hasta": "2026-12-18",
-      "productos_inmovilizados": 1041,
-      "posiciones_inmovilizadas": 2946,
-      "oportunidades": 606
+      "desde": "2026-11-19",
+      "hasta": "2026-12-19",
+      "productos_inmovilizados": 1042,
+      "posiciones_inmovilizadas": 2961,
+      "oportunidades": 598
     },
     "60d": {
       "archivo": "stock_60d.json",
       "etiqueta": "Últimos 60 días",
-      "desde": "2026-10-19",
-      "hasta": "2026-12-18",
-      "productos_inmovilizados": 957,
-      "posiciones_inmovilizadas": 2297,
-      "oportunidades": 792
+      "desde": "2026-10-20",
+      "hasta": "2026-12-19",
+      "productos_inmovilizados": 960,
+      "posiciones_inmovilizadas": 2302,
+      "oportunidades": 781
     },
     "90d": {
       "archivo": "stock_90d.json",
       "etiqueta": "Últimos 90 días",
-      "desde": "2026-09-19",
-      "hasta": "2026-12-18",
-      "productos_inmovilizados": 866,
+      "desde": "2026-09-20",
+      "hasta": "2026-12-19",
+      "productos_inmovilizados": 868,
       "posiciones_inmovilizadas": 1932,
-      "oportunidades": 919
+      "oportunidades": 916
     },
     "ytd": {
       "archivo": "stock_ytd.json",
       "etiqueta": "Todo 2026",
       "desde": "2026-01-01",
-      "hasta": "2026-12-18",
+      "hasta": "2026-12-19",
       "productos_inmovilizados": 363,
       "posiciones_inmovilizadas": 593,
       "oportunidades": 1476
