@@ -1,7 +1,7 @@
 {
   "descripcion": "Stock inmovilizado y oportunidades por tienda de IBACETA (Equipamiento + Hogar). Mismos datos que el informe Análisis de Stock x Ventas por Tienda.",
-  "generado": "2026-12-23T07:55:29",
-  "fecha_corte": "2026-12-22",
+  "generado": "2026-12-23T21:34:46",
+  "fecha_corte": "2026-12-23",
   "moneda": "ARS (pesos argentinos)",
   "fechas": "ISO AAAA-MM-DD",
   "actualizacion": "Una vez por día, de noche (la corrida del pipeline). Los datos llegan hasta el cierre del día anterior.",
@@ -15,38 +15,38 @@
     "30d": {
       "archivo": "stock_30d.json",
       "etiqueta": "Últimos 30 días",
-      "desde": "2026-11-22",
-      "hasta": "2026-12-22",
-      "productos_inmovilizados": 1053,
-      "posiciones_inmovilizadas": 2983,
-      "oportunidades": 599
+      "desde": "2026-11-23",
+      "hasta": "2026-12-23",
+      "productos_inmovilizados": 1050,
+      "posiciones_inmovilizadas": 2954,
+      "oportunidades": 610
     },
     "60d": {
       "archivo": "stock_60d.json",
       "etiqueta": "Últimos 60 días",
-      "desde": "2026-10-23",
-      "hasta": "2026-12-22",
+      "desde": "2026-10-24",
+      "hasta": "2026-12-23",
       "productos_inmovilizados": 964,
-      "posiciones_inmovilizadas": 2301,
-      "oportunidades": 780
+      "posiciones_inmovilizadas": 2307,
+      "oportunidades": 785
     },
     "90d": {
       "archivo": "stock_90d.json",
       "etiqueta": "Últimos 90 días",
-      "desde": "2026-09-23",
-      "hasta": "2026-12-22",
-      "productos_inmovilizados": 874,
-      "posiciones_inmovilizadas": 1934,
-      "oportunidades": 920
+      "desde": "2026-09-24",
+      "hasta": "2026-12-23",
+      "productos_inmovilizados": 875,
+      "posiciones_inmovilizadas": 1943,
+      "oportunidades": 918
     },
     "ytd": {
       "archivo": "stock_ytd.json",
       "etiqueta": "Todo 2026",
       "desde": "2026-01-01",
-      "hasta": "2026-12-22",
-      "productos_inmovilizados": 363,
-      "posiciones_inmovilizadas": 590,
-      "oportunidades": 1480
+      "hasta": "2026-12-23",
+      "productos_inmovilizados": 362,
+      "posiciones_inmovilizadas": 585,
+      "oportunidades": 1483
     }
   },
   "tiendas": [
