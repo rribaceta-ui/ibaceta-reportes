@@ -198,6 +198,7 @@ nav .pin{display:inline-block;min-width:17px;padding:0 5px;margin-left:4px;backg
       margin:5px 0;font-size:.74rem;color:#1d6b43}
 .corr .de{display:block;font-size:.66rem;opacity:.75}
 /* Confirmacion de datos: discreta cuando esta hecha, visible cuando falta */
+.duenio{font-size:.72rem;color:var(--azul);margin:2px 0 1px}
 .verif{background:#eef4fb;border:1px dashed #b9cbe0;border-radius:6px;padding:5px 7px;
        margin:5px 0;font-size:.72rem;color:#395a80;display:flex;flex-wrap:wrap;gap:4px;
        align-items:center}
@@ -546,7 +547,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-17e";
+const VERSION="2026-12-30a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -2841,7 +2842,7 @@ function cabeceraContado(c){
          : `<div style="margin:8px 0">${tel(t.valor)}</div>`)
       : `<div class="loc" style="color:var(--rojo)">Sin tel&eacute;fono en el ERP</div>`}
     ${v.estado==="vigente"
-      ? `<div class="verif ok">Datos confirmados por <b>${esc(v.por)}</b>${
+      ? `<div class="verif ok">Teléfono y dirección verificados por <b>${esc(v.por)}</b>${
            v.rol?" ("+esc(v.rol)+")":""} el <b>${dmy(v.fecha)}</b>. Se vuelven a pedir a los ${MESES_VERIF} meses.</div>`
       : `<div class="verif"><span>${v.estado==="vencida"
            ? "La última confirmación fue hace más de "+MESES_VERIF+" meses: "+esc(v.por)
@@ -2916,6 +2917,12 @@ function tarjeta(c,quien){
     ${r.cancelo_ant?`<span class="badge" style="background:var(--verde)">Canceló anticipado</span>`:""}
     <div class="nom">${esc(c.nombre)}</div>
     <div class="loc">${esc(c.localidad||"")}${c.provincia?", "+esc(c.provincia):""}</div>
+    ${/* Sin vendedor elegido se esta mirando la cartera de varios a la vez (Vista
+          Supervisor, gerencia, cobranza) y la tarjeta no decia de quien era: el unico
+          nombre que aparecia era el de "Datos confirmados por X", que es quien verifico
+          el telefono, no el dueño. El 30/12/2026 eso hizo pensar que un cliente de
+          EEMMANUEL era de GRICARDO. */
+      !quien && vendedorDe(c) ? `<div class="duenio">Vendedor: <b>${esc(vendedorDe(c))}</b></div>` : ""}
     ${cuota?`<div class="cu">${plata(cuota)}/sem</div>`:""}
     ${cuo?`<div class="de">${cuo} cuota${cuo!==1?"s":""} rest.</div>`:""}
     ${prox?`<div class="de"><b>Vence: ${esc(prox.fecha_fin)}</b></div>`
@@ -2926,7 +2933,7 @@ function tarjeta(c,quien){
          : `<div class="te">${tel(t.valor)}</div>`; })()}
     ${(()=>{ const v=verifDe(c.codigo);
        if(v.estado==="vigente")
-         return `<div class="verif ok">Datos confirmados por ${esc(v.por)}${
+         return `<div class="verif ok">Teléfono y dirección verificados por ${esc(v.por)}${
            v.rol?" ("+esc(v.rol)+")":""} · ${dmy(v.fecha)}</div>`;
        return `<div class="verif"><span>¿El teléfono y la dirección son correctos?</span>
          <button class="b auto" onclick="event.stopPropagation();confirmarDatos('${esc(c.codigo)}')">Están bien</button>
@@ -4128,7 +4135,7 @@ function cabeceraFicha(c){
          : `<div style="margin:8px 0">${tel(t.valor)}</div>`; })()}
     ${(()=>{ const v=verifDe(c.codigo);
        return v.estado==="vigente"
-         ? `<div class="verif ok">Datos confirmados por <b>${esc(v.por)}</b>${
+         ? `<div class="verif ok">Teléfono y dirección verificados por <b>${esc(v.por)}</b>${
               v.rol?" ("+esc(v.rol)+")":""} el <b>${dmy(v.fecha)}</b>. Se vuelven a pedir a los ${MESES_VERIF} meses.</div>`
          : `<div class="verif"><span>${v.estado==="vencida"
               ? "La última confirmación fue hace más de "+MESES_VERIF+" meses: "+esc(v.por)
