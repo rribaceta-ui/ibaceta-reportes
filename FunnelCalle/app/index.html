@@ -547,7 +547,7 @@ const db = firebase.firestore();
 // vendedores. Lo hecho sin conexion sincroniza al volver.
 db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
 
-const VERSION="2026-12-30a";
+const VERSION="2026-12-31a";
 const DOMINIO="funnel.ibaceta.ar";
 // Las 10 mas comunes cubren el 88,9% de los clientes que hoy tienen rubro cargado. Van
 // a la vista. El resto de las conocidas queda detras de "Otro", para no perderlas pero
@@ -1058,7 +1058,15 @@ function asignarA(cod, usuario){
 // Si ya fue reasignado a mano, deja de estar huerfano.
 // El reasignado NO sale de la tabla: en el funnel queda listado y marcado en verde,
 // para que se vea quien lo tomo y se pueda corregir.
-function esHuerfano(c){ return !c.division; }
+//
+// Sin division NO alcanza (Direccion, 31/12/2026): un cliente cuyo ultimo vendedor
+// sigue ACTIVO pero es de otro canal -Obra Gruesa, Mercado Libre, Tunuyan- tambien
+// queda sin division, y no es huerfano: tiene dueño, solo que no es de Calle, asi que
+// no hay a quien repartirlo. Eran 63 clientes y 6 con plan activo, y como la tabla
+// ordena por operacion mas reciente caian justo arriba, que es donde se mira primero.
+// El campo lo pone el build y lo sube sincronizar_firestore; sigue en el funnel para
+// que su cobrador lo vea, solo deja de estar en la lista para asignar.
+function esHuerfano(c){ return !c.division && !c.titular_canal; }
 // Vendedores a ofrecer: los de la division de origen del cliente. Si no se pudo inferir
 // la division, se ofrecen todos los activos antes que dejar el selector vacio.
 function vendsParaHuerfano(c){
