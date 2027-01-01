@@ -1,7 +1,7 @@
 {
   "descripcion": "Stock inmovilizado y oportunidades por tienda de IBACETA (Equipamiento + Hogar). Mismos datos que el informe Análisis de Stock x Ventas por Tienda.",
-  "generado": "2026-12-31T06:57:28",
-  "fecha_corte": "2026-12-30",
+  "generado": "2026-12-31T21:34:56",
+  "fecha_corte": "2026-12-31",
   "moneda": "ARS (pesos argentinos)",
   "fechas": "ISO AAAA-MM-DD",
   "actualizacion": "Una vez por día, de noche (la corrida del pipeline). Los datos llegan hasta el cierre del día anterior.",
@@ -15,38 +15,38 @@
     "30d": {
       "archivo": "stock_30d.json",
       "etiqueta": "Últimos 30 días",
-      "desde": "2026-11-30",
-      "hasta": "2026-12-30",
-      "productos_inmovilizados": 1043,
-      "posiciones_inmovilizadas": 2982,
-      "oportunidades": 590
+      "desde": "2026-12-01",
+      "hasta": "2026-12-31",
+      "productos_inmovilizados": 1046,
+      "posiciones_inmovilizadas": 3003,
+      "oportunidades": 583
     },
     "60d": {
       "archivo": "stock_60d.json",
       "etiqueta": "Últimos 60 días",
-      "desde": "2026-10-31",
-      "hasta": "2026-12-30",
+      "desde": "2026-11-01",
+      "hasta": "2026-12-31",
       "productos_inmovilizados": 964,
-      "posiciones_inmovilizadas": 2370,
-      "oportunidades": 773
+      "posiciones_inmovilizadas": 2367,
+      "oportunidades": 766
     },
     "90d": {
       "archivo": "stock_90d.json",
       "etiqueta": "Últimos 90 días",
-      "desde": "2026-10-01",
-      "hasta": "2026-12-30",
-      "productos_inmovilizados": 876,
-      "posiciones_inmovilizadas": 1942,
-      "oportunidades": 911
+      "desde": "2026-10-02",
+      "hasta": "2026-12-31",
+      "productos_inmovilizados": 880,
+      "posiciones_inmovilizadas": 1954,
+      "oportunidades": 906
     },
     "ytd": {
       "archivo": "stock_ytd.json",
       "etiqueta": "Todo 2026",
       "desde": "2026-01-01",
-      "hasta": "2026-12-30",
+      "hasta": "2026-12-31",
       "productos_inmovilizados": 357,
       "posiciones_inmovilizadas": 579,
-      "oportunidades": 1488
+      "oportunidades": 1489
     }
   },
   "tiendas": [
